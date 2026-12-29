@@ -8,9 +8,12 @@
 *.out
 
 # Sorties de l'outil : une fiche et un maillage décrivent le personnage de
-# quelqu'un, à partir de modèles qui appartiennent à Blizzard.
+# quelqu'un, à partir de modèles qui appartiennent à Blizzard. L'outil les écrit
+# sous characters/, et les motifs portent sur tout le dépôt plutôt que sur la
+# seule racine : une fiche rangée dans un sous-dossier compte autant.
+/characters/
 *.stl
-/*.json
+*.json
 
 # Répertoire de travail local
 /.tmp/

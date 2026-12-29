@@ -63,7 +63,7 @@ func start() int {
 	flag.StringVar(&c.region, "region", "eu", "eu, us, kr ou tw")
 	flag.StringVar(&c.install, "installation", "auto", "dossier de World of Warcraft ; vide pour ne passer que par wago.tools")
 	flag.StringVar(&c.from, "depuis", "", "reprendre une fiche déjà enregistrée au lieu d'interroger l'API")
-	flag.StringVar(&c.out, "sortie", "", "fichier STL à écrire (par défaut, le nom du personnage)")
+	flag.StringVar(&c.out, "sortie", "", "fichier STL à écrire (par défaut, le nom du personnage sous characters/)")
 	flag.Float64Var(&c.height, "hauteur", 150, "hauteur du corps en mm, casque et armes en plus")
 	flag.Float64Var(&c.thickness, "epaisseur", 0.8, "épaisseur minimale des parois en mm")
 	flag.Float64Var(&c.voxel, "resolution", 0.3, "finesse du maillage en mm")
@@ -111,8 +111,11 @@ func run(ctx context.Context, c config) error {
 	if !ok {
 		return fmt.Errorf("jeu inconnu : %s", ch.Game)
 	}
-	if c.out == "" {
-		c.out = fileName(ch) + ".stl"
+	c.out = outputPath(c.out, ch)
+	// La fiche part dans le même dossier que le maillage, donc une seule
+	// création suffit aux deux écritures.
+	if err := os.MkdirAll(filepath.Dir(c.out), 0o750); err != nil {
+		return err
 	}
 	if c.from == "" {
 		sheet := strings.TrimSuffix(c.out, filepath.Ext(c.out)) + ".json"
@@ -254,6 +257,25 @@ func fileName(ch *blizzard.Character) string {
 		base += "-" + ch.Realm
 	}
 	return foldAccents.Replace(blizzard.RealmSlug(base))
+}
+
+// charactersDir reçoit la fiche et le maillage, sous le répertoire courant.
+//
+// Un dossier à part plutôt que le répertoire courant lui-même : ces fichiers
+// décrivent le personnage de quelqu'un, et les garder groupés vaut mieux que de
+// les laisser s'accumuler là où l'outil a été lancé, mêlés au reste. Le dossier
+// est créé à la demande, pour que rien ne soit à préparer avant le premier
+// lancement.
+const charactersDir = "characters"
+
+// outputPath rend le fichier STL à écrire : celui que -sortie demande, ou le nom
+// du personnage sous charactersDir. Un chemin donné prime, y compris hors de ce
+// dossier — la convention est un défaut commode, pas une contrainte.
+func outputPath(out string, ch *blizzard.Character) string {
+	if out != "" {
+		return out
+	}
+	return filepath.Join(charactersDir, fileName(ch)+".stl")
 }
 
 // origin dit d'où viennent les fichiers du jeu, pour l'affichage.
