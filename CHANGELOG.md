@@ -49,6 +49,14 @@ reste en français : il n'est jamais publié.
 - Un emplacement d'équipement que l'outil ne connaît pas se signale, au lieu
   d'être écarté en silence comme un bijou.
 
+### Corrigé
+
+- Une lamelle détachée par la grille n'est plus annoncée comme une pièce à
+  soutenir : un morceau dont une dimension n'atteint pas l'épaisseur est écarté
+  comme un éclat, sa longueur ne le rendant pas imprimable. Une figurine sortait
+  en neuf morceaux quand huit étaient des débris de moins d'un cinquième de
+  millimètre d'épaisseur.
+
 ### Sécurité
 
 - La chaîne d'outils Go est fixée à la 1.27.5, qui corrige quatorze failles de
@@ -83,6 +91,13 @@ reste en français : il n'est jamais publié.
   other side. It used to vanish without a word.
 - An equipment slot the tool does not know about is reported, instead of being
   dropped as silently as a ring.
+
+### Fixed
+
+- A sliver the grid tore off is no longer reported as a part to support: a piece
+  with one dimension below the wall thickness is dropped as a speck, its length
+  not making it printable. One figurine came out in nine pieces when eight were
+  shards less than a fifth of a millimetre thick.
 
 ### Security
 

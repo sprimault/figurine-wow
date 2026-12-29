@@ -158,8 +158,8 @@ func (m *Mesh) Parts() int {
 	return len(seen)
 }
 
-// Prune écarte les morceaux dont la plus grande dimension n'atteint pas limit,
-// et rend leur nombre.
+// Prune écarte les morceaux dont une dimension n'atteint pas limit, et rend
+// leur nombre.
 //
 // La voxelisation détache de la poussière là où le modèle est plus fin qu'une
 // paroi : une pointe de cheveu, le bout d'un sabot. Ces éclats n'impriment rien
@@ -167,6 +167,15 @@ func (m *Mesh) Parts() int {
 // croire à une figurine en miettes. Les retirer est sans danger pour la
 // fermeture : chaque morceau sort fermé de la grille, donc en ôter un entier
 // laisse les autres intacts.
+//
+// Le critère porte sur la plus petite dimension, et non sur la plus grande,
+// parce que la solidification donne à toute pièce légitime au moins l'épaisseur
+// demandée dans les trois directions. Un morceau plus mince que cela ne peut
+// être qu'un fragment sectionné par la grille, dont les faces de coupe n'ont pas
+// été gonflées : une lamelle de 8 × 2 × 0,2 mm devant un visage, une aiguille au
+// bout d'une oreille. Ne regarder que la plus grande dimension les laissait
+// passer, et la figurine s'annonçait en morceaux à soutenir pour des débris que
+// rien n'imprimera.
 //
 // Si tout passait sous le seuil, rien n'est retiré : mieux vaut un fichier
 // douteux qu'un fichier vide.
@@ -195,7 +204,7 @@ func (m *Mesh) Prune(limit float32) int {
 
 	drop := make(map[int32]bool)
 	for r, e := range box {
-		if max(e.hi[0]-e.lo[0], e.hi[1]-e.lo[1], e.hi[2]-e.lo[2]) < limit {
+		if min(e.hi[0]-e.lo[0], e.hi[1]-e.lo[1], e.hi[2]-e.lo[2]) < limit {
 			drop[r] = true
 		}
 	}

@@ -183,6 +183,44 @@ func TestPruneKeepsAllWhenEverythingIsSmall(t *testing.T) {
 	}
 }
 
+// TestPruneDropsSlivers garde le cas qu'un critère portant sur la plus grande
+// dimension laissait passer : un morceau mince dans une seule direction, mais
+// long dans les autres.
+//
+// Les deux formes sont écartées, l'aiguille comme la plaque. C'est ce que dit
+// la solidification : une pièce légitime a reçu l'épaisseur demandée dans les
+// trois directions, donc ce qui est plus mince est un fragment sectionné.
+func TestPruneDropsSlivers(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		hi   Point
+	}{
+		{"aiguille longue et fine", Point{54, 1.5, 1.5}},
+		{"plaque mince mais large", Point{54, 54, 1.5}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			soup := append(box(Point{0, 0, 0}, Point{10, 10, 10}, false),
+				box(Point{50, 0, 0}, c.hi, false)...)
+			m, err := Solidify(soup, Params{Voxel: 0.25, Thickness: 0.5})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Parts() != 2 {
+				t.Fatalf("%d morceaux avant le retrait, attendu 2", m.Parts())
+			}
+			// Le seuil dépasse l'épaisseur des deux formes sans atteindre leur
+			// longueur : seule la dimension regardée les départage.
+			if n := m.Prune(3); n != 1 {
+				t.Fatalf("%d morceaux retirés, attendu 1", n)
+			}
+			if m.Parts() != 1 {
+				t.Errorf("%d morceaux après le retrait", m.Parts())
+			}
+			check(t, m)
+		})
+	}
+}
+
 // TestPruneLeavesWholePartsAlone garde un maillage que le seuil n'atteint pas.
 func TestPruneLeavesWholePartsAlone(t *testing.T) {
 	m, err := Solidify(box(Point{0, 0, 0}, Point{10, 10, 10}, false), Params{Voxel: 0.25, Thickness: 1})
