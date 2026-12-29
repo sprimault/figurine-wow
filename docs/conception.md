@@ -34,6 +34,14 @@ l'outil crée au besoin : rien n'est à préparer avant le premier lancement, et
 ces fichiers restent groupés au lieu de se mêler au reste. Un chemin donné à
 `-sortie` prime, le dossier étant un défaut commode et non une contrainte.
 
+Elle porte aussi `sans_casque`, `sans_cape` et `sans_armes`, que l'API ne donne
+pas : le masquage d'une pièce est un réglage du client, et la pièce masquée
+figure dans l'apparence comme les autres. La réponse ne venant que du joueur,
+elle est enregistrée plutôt que redemandée — le drapeau correspondant s'inscrit
+dans la fiche, et les reprises par `-depuis` n'ont plus à le redonner. Rien ne
+rallume une pièce que la fiche éteint : le masquage est une propriété du
+personnage, pas de la fois où on l'imprime.
+
 Elle porte aussi le familier, pour un chasseur : une route à part le donne, et
 seule la classe 3 l'a.
 

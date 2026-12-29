@@ -48,6 +48,9 @@ reste en français : il n'est jamais publié.
   arbalète de l'autre côté. Elle disparaissait sans un mot.
 - Un emplacement d'équipement que l'outil ne connaît pas se signale, au lieu
   d'être écarté en silence comme un bijou.
+- La fiche porte `sans_casque`, `sans_cape` et `sans_armes`. L'API ne publie
+  nulle part qu'un joueur masque une pièce : la réponse vient du joueur, et elle
+  s'enregistre au lieu d'être redemandée à chaque lancement.
 
 ### Modifié
 
