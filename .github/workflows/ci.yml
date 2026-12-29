@@ -1,0 +1,79 @@
+# Copyright 2026 Stéphane Primault <sprimault@users.noreply.github.com>
+# SPDX-License-Identifier: Apache-2.0
+
+# Vérification de chaque poussée et de chaque PR.
+#
+# Les cibles appelées sont celles du Makefile, jamais des commandes go réécrites
+# ici : deux définitions finiraient par diverger, et c'est celle du workflow
+# qu'on ne peut pas essayer avant de pousser. Le runner Windows, qui n'a pas
+# make, fait exception.
+#
+# Les actions sont épinglées au SHA, le tag lisible en commentaire : un tag de
+# majeure est mobile, donc du code tiers qui change sans que ce dépôt bouge.
+
+name: Vérification
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  # Une faille publiée en amont n'attend pas la prochaine contribution.
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  controles:
+    name: Contrôles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Outils
+        run: make tools
+
+      - name: Lint
+        run: make lint
+
+      - name: Tests
+        run: make test
+
+      - name: Détecteur de course
+        run: make race
+
+      - name: Analyse statique de sécurité
+        run: make sec
+
+      - name: Vulnérabilités connues
+        run: make vulncheck
+
+      - name: Compilation de toutes les cibles
+        run: make binaries
+
+  # La lecture de l'installation du jeu manipule des chemins et des fichiers :
+  # le poste visé est sous Windows, il est testé sous Windows.
+  windows:
+    name: Tests windows/amd64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Tests
+        run: go test ./...

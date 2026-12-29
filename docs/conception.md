@@ -1,0 +1,177 @@
+# Conception
+
+**Ce document fait foi.** Un désaccord entre lui et le code est un défaut du
+code.
+
+## La chaîne
+
+```
+nom ─▶ fiche ─▶ identifiants ─▶ modèles posés ─▶ solide ─▶ STL
+      blizzard   figurine        m2, figurine     stl
+                 gamedata        gamedata, casc
+```
+
+| Paquet | Rôle | Ne connaît pas |
+|---|---|---|
+| `internal/blizzard` | API Profile, fiche du personnage | les modèles |
+| `internal/gamedata` | tables et fichiers du jeu, cache | leur contenu |
+| `internal/casc` | archives d'une installation locale | le réseau |
+| `internal/m2` | modèles, squelettes, pose | l'équipement |
+| `internal/figurine` | règles d'habillage, assemblage | les archives, l'impression |
+| `internal/stl` | fermeture et écriture du maillage | le jeu |
+
+`internal/casc`, `internal/m2`, `internal/stl` et `internal/blizzard` n'importent
+aucun autre paquet du dépôt.
+
+## La fiche
+
+La fiche `.json` sépare ce qui demande un compte chez Blizzard de tout le reste.
+Elle s'enregistre à chaque appel de l'API et se relit avec `-depuis` : changer de
+hauteur ou retirer une cape ne redemande rien au réseau.
+
+Elle porte aussi le familier, pour un chasseur : une route à part le donne, et
+seule la classe 3 l'a.
+
+Forever n'a pas de royaume : un personnage y est désigné par son prénom et son
+nom. Il garde en revanche une région, que l'API exige et qui ne se devine pas :
+elle ne sert pas les mêmes personnages de l'une à l'autre, et c'est la seule
+cause qui reste quand un nom sans royaume ne répond pas.
+
+La route `/appearance` donne l'essentiel. Quand l'édition ne la publie pas, le
+profil et l'équipement prennent le relais, et la fiche porte `partiel` : le
+visage et la coiffure sont alors ceux par défaut. L'API répond 404 pour un
+personnage qu'elle ne connaît pas et 403 pour un espace de noms qu'elle refuse ;
+ce qu'elle rend sur une route qu'une édition ne publie pas n'a pas encore été
+observé. Le repli se tente donc dans les deux cas.
+
+**Le compte ne sert qu'à cette étape.** Un nom de personnage n'a qu'une source,
+l'API Profile, et elle est authentifiée par construction : apparence et
+équipement sont des données adossées à un compte. Rien d'autre dans la chaîne
+n'en demande — les tables et les fichiers du jeu viennent de l'installation ou de
+wago.tools sans identifiant, et la fermeture du maillage ne parle à personne. Une
+fiche écrite à la main fait donc tourner l'outil entier hors ligne, et c'est ce
+qui reste quand l'API ne répond pas.
+
+**Le jeton représente l'application, pas une personne.** Il est pris en
+`client_credentials`, et les routes interrogées sont celles du profil public d'un
+personnage, non la liste des personnages d'un compte. N'importe quel personnage
+publié se lit donc, pas seulement les siens.
+
+Deux façons de se passer du compte sont écartées. Lire la page de l'Armurerie
+troquerait un contrat documenté contre une page qui change sans prévenir. Un
+addon qui exporterait la fiche depuis le client ne couvrirait que les personnages
+où l'on peut se connecter, et serait un programme de plus à maintenir là où
+l'outil fait tout lui-même.
+
+## Les tables et les fichiers
+
+**Les tables viennent de wago.tools, en CSV.** Les lire dans l'installation
+demanderait la description de chaque table pour chaque version, donc une seconde
+source à tenir à jour.
+
+**Les modèles viennent de l'installation d'abord.** Ce que sert wago.tools ne
+correspond pas toujours à la version demandée, et un modèle dont le `.skin` vient
+d'une autre version donne des indices hors limites. L'installation, elle, est
+cohérente par construction. wago.tools reste le repli pour ce que le lanceur n'a
+pas téléchargé, et pour une édition qui n'est pas installée.
+
+Quand l'installation est là, sa version commande aussi celle des tables.
+
+## Le corps
+
+La race et le sexe donnent un `ChrModel`, qui donne le fichier du corps. Un
+réglage peut le remplacer : c'est ainsi qu'un orc se tient droit.
+
+Un corps contient toutes les coiffures, toutes les manches, toutes les bottes, en
+sections numérotées `groupe × 100 + valeur`. Trois couches décident de ce qui
+reste :
+
+1. les valeurs d'usine, `01` le plus souvent ;
+2. les réglages de l'écran de création ;
+3. l'équipement, qui remplace les deux premières dans les groupes qu'il touche.
+
+Le casque vient en dernier : il masque des groupes entiers, selon la race.
+
+Quand deux pièces touchent un même groupe, la plus visible l'emporte, **sauf si
+elle n'y change rien** : un plastron sans jupe laisse les jambes au pantalon.
+
+## L'équipement
+
+Un modèle d'équipement se pose de deux façons :
+
+- **rigide**, sur un point d'attache : casque, épaulières, armes, boucle ;
+- **souple**, en suivant le squelette du corps : robes, ceintures, bottes. Ses os
+  sont reconnus par leur pivot et l'empreinte de leur nom, jamais par leur rang.
+
+Une même pièce a une déclinaison par race et par sexe. La race commande, puis
+celles dont elle emprunte les modèles, puis la déclinaison commune.
+
+**Les éditions Classic ont un emplacement de plus**, celui de l'arme à distance,
+là où Retail l'a fondu dans la main droite. Un arc s'y tient de la main qui ne
+tire pas, une arme à feu et une arbalète de l'autre.
+
+**Un emplacement que l'outil ne connaît pas se signale.** Bijoux et babioles
+sont écartés par leur nom, un par un ; tout le reste parle. Écarter au contraire
+tout ce qui n'est pas connu laisse disparaître sans un mot ce à quoi personne
+n'a pensé, et c'est ce qui est arrivé à l'arme à distance.
+
+**Le masquage d'une pièce n'est publié nulle part.** Un casque que le joueur
+masque en jeu figure dans l'apparence comme les autres pièces, sans rien qui le
+distingue. L'outil ne peut donc pas le déduire : `-sans-casque` et `-sans-cape`
+sont la seule façon de retrouver la silhouette qu'on a sous les yeux. Le retrait
+a lieu avant la lecture des tables, parce qu'une pièce commande aussi des
+sections du corps : un casque retiré trop tard laisserait le crâne dégarni qu'il
+masquait.
+
+**Une pièce illisible est signalée et ignorée, un corps illisible arrête tout.**
+Une épaulière absente se voit et s'explique ; une figurine sans corps ne sert à
+rien.
+
+Les surfaces uniquement lumineuses — halos, reflets — sont écartées : elles n'ont
+pas de matière.
+
+## Le familier
+
+Un chasseur garde jusqu'à seize bêtes, dont cinq actives ; une seule est
+invoquée, et c'est elle qu'on voit à côté de lui. C'est donc la seule qui
+s'imprime.
+
+Son modèle ne vient pas de l'équipement mais de la table des créatures. Son
+échelle est celle du modèle et celle des bêtes apprivoisées, **et pas celle de
+l'affichage** : la seconde remplace la troisième au lieu de s'y ajouter. Le jeu
+normalise la taille d'un familier, et apprivoiser un rare surdimensionné n'en
+donne pas un ; les multiplier rendrait des bêtes plusieurs fois plus hautes que
+le joueur. **Un facteur nul vaut un** : la colonne est laissée à zéro sur les
+créatures qu'on n'apprivoise pas.
+
+Il se pose au sol, de côté. Pattes et pieds sont à l'origine de leur modèle, ce
+qui donne un sol commun, et les deux regardent dans la même direction. Aucune
+mise à l'échelle ne les sépare : **l'agrandissement final s'applique aux deux**,
+et c'est lui qui leur rend le rapport de taille qu'ils ont en jeu. La hauteur
+demandée reste celle du personnage.
+
+## Le maillage
+
+Les surfaces du jeu sont ouvertes, se traversent, et n'ont pas d'épaisseur. Un
+trancheur les refuse ou les remplit de travers.
+
+L'assemblage est donc rééchantillonné. Chaque cellule d'une grille reçoit sa
+distance à la surface ; l'extérieur est ce qu'on atteint depuis le bord sans
+approcher la surface à moins d'une demi-épaisseur, et **tout le reste est de la
+matière**. Trois propriétés en découlent :
+
+- les volumes fermés sont pleins ;
+- une cape ou une mèche reçoit l'épaisseur demandée ;
+- un trou plus étroit que l'épaisseur se bouche tout seul.
+
+Le prix est un gonflement d'une demi-épaisseur. Réparer les surfaces d'origine
+l'éviterait, mais aucune méthode ne le fait à coup sûr sur des morceaux qui se
+traversent.
+
+La surface est extraite par *surface nets*. La méthode produit une arête partagée
+par quatre faces quand deux parties se touchent par un coin : ces cellules sont
+comblées avant l'extraction, ce qui garantit un maillage que tout trancheur
+accepte.
+
+L'épaisseur vaut au moins deux fois la résolution. En deçà, une feuille pourrait
+passer entre deux cellules et laisser l'extérieur entrer.

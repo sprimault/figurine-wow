@@ -1,0 +1,117 @@
+# figurine-wow
+
+Français : [README.fr.md](README.fr.md)
+
+[![CI](https://github.com/sprimault/figurine-wow/actions/workflows/ci.yml/badge.svg)](https://github.com/sprimault/figurine-wow/actions/workflows/ci.yml)
+
+From the name of a World of Warcraft character to a closed STL, ready to slice.
+Retail, Classic and Forever, in a single executable: no Blender, no model viewer,
+no mesh repair tool.
+
+Apache 2.0 — [`LICENSE`](LICENSE), and [`THIRD-PARTY-NOTICES`](THIRD-PARTY-NOTICES)
+for what the binary incorporates.
+
+> [!IMPORTANT]
+> This project is neither affiliated with nor endorsed by Blizzard Entertainment.
+> It contains no game file. The models it reads belong to Blizzard: keep a
+> figurine for yourself, do not sell it and do not share its mesh.
+
+## Status
+
+**The chain runs end to end on Retail and Forever**: API, installation reading,
+pose, dressing and a closed STL. It also remains covered by tests on fabricated
+files.
+
+Classic, Era and Anniversary remain to be tried, as do the wago.tools fallback
+for a model the launcher did not download, the left shoulder when it differs
+from the right — and printing itself. The first step of the
+[roadmap](ROADMAP.md) (French) is therefore not closed.
+
+## Usage
+
+Blizzard's API requires a free client, created at <https://develop.battle.net>.
+The tool reads it from the environment:
+
+```console
+$ export BLIZZARD_CLIENT_ID=...
+$ export BLIZZARD_CLIENT_SECRET=...
+
+$ figurine-wow -jeu retail  "Name-Realm"
+$ figurine-wow -jeu forever "First Last"
+```
+
+Both variables can also live in a `.env` file in the current directory, one
+`NAME=value` line each, which `.gitignore` leaves out:
+
+```ini
+BLIZZARD_CLIENT_ID=...
+BLIZZARD_CLIENT_SECRET=...
+```
+
+A variable already set in the environment wins over the file. The secret never
+goes on the command line: it would show up in the process list and in the shell
+history.
+
+Two files come out: the character sheet (`.json`) and the mesh (`.stl`). The
+sheet can be edited by hand and reused without calling the API again, with
+`-depuis character.json`.
+
+The client is only needed to read the character: `-depuis` replays the whole
+chain without it and without network. It is tied to no game account, and gives
+access to any character the API publishes — not only your own.
+
+| Option | Default | Purpose |
+|---|---|---|
+| `-jeu` | `retail` | game: `retail`, `classic` (progression), `era`, `anniversary`, `forever` |
+| `-region` | `eu` | `eu`, `us`, `kr`, `tw` |
+| `-hauteur` | `150` | body height in mm, helmet and weapons on top |
+| `-epaisseur` | `0.8` | minimum wall thickness in mm |
+| `-resolution` | `0.3` | mesh resolution in mm |
+| `-sans-armes` | | empty hands |
+| `-sans-casque` | | drop the helmet, and give the skull back what it hid |
+| `-sans-cape` | | drop the cloak |
+| `-sans-familier` | | leave out the hunter's pet |
+| `-installation` | `auto` | World of Warcraft folder; `""` to do without it |
+| `-sortie` | | name of the STL file |
+| `-depuis` | | reuse a saved character sheet |
+
+`figurine-wow version` prints the installed version. Messages are in French.
+
+### What the tool reads from the network
+
+- **Blizzard's API**, for the character's appearance;
+- **[wago.tools](https://wago.tools)**, for the game tables, and for models
+  missing from the local installation. Everything is cached, per game version.
+
+## Limits
+
+- Geometry only. A detail painted in a texture, or cut out by its transparency,
+  does not show in relief.
+- Surfaces are inflated by half the wall thickness, 0.4 mm by default: this is
+  what gives capes and hair a body.
+- When a game edition does not publish detailed appearance, face and hair are the
+  default ones, and the tool says so.
+- Worgen and dracthyr come out in their non-human form.
+
+## Building
+
+```
+make build     # binary in .tmp/
+make test
+make lint
+```
+
+Go is all it takes, the module has no dependency. See
+[`docs/construction.md`](docs/construction.md) (French).
+
+## Further reading
+
+- [`docs/conception.md`](docs/conception.md) — the whole chain, and what each
+  choice rules out (French)
+- [`docs/go.md`](docs/go.md) — code conventions and test doctrine (French)
+- [`ROADMAP.md`](ROADMAP.md) — the steps, and what is out of scope (French)
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — what a contribution is judged against
+
+The dressing rules — the mapping between equipment and model sections, the order
+in which pieces overlap, and the sections shown by default — come from
+[wow.export](https://github.com/Kruithne/wow.export), under the MIT license.

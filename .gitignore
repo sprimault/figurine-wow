@@ -1,0 +1,18 @@
+# Binaires
+/figurine-wow
+*.exe
+/dist/
+
+# Go
+*.test
+*.out
+
+# Sorties de l'outil : une fiche et un maillage décrivent le personnage de
+# quelqu'un, à partir de modèles qui appartiennent à Blizzard.
+*.stl
+/*.json
+
+# Répertoire de travail local
+/.tmp/
+/makefile.local
+.env

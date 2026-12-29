@@ -1,0 +1,363 @@
+// Copyright 2026 Stéphane Primault <sprimault@users.noreply.github.com>
+// SPDX-License-Identifier: Apache-2.0
+
+// Package figurine assemble le corps, la personnalisation et l'équipement
+// d'un personnage en un seul maillage.
+package figurine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/sprimault/figurine-wow/internal/blizzard"
+	"github.com/sprimault/figurine-wow/internal/gamedata"
+	"github.com/sprimault/figurine-wow/internal/m2"
+)
+
+// Triangle est exprimé dans le repère du jeu : z vers le haut, en mètres
+// environ.
+type Triangle [3]m2.Vec3
+
+// Figure est le personnage assemblé, encore fait de surfaces ouvertes.
+type Figure struct {
+	Triangles []Triangle
+	// Hauteur du corps seul, casque et armes exclus.
+	BodyMin, BodyMax float64
+}
+
+// Options regroupe les choix de composition. Chaque champ dit ce qu'on garde.
+type Options struct {
+	Weapons bool
+	Helmet  bool
+	Cloak   bool
+	Pet     bool
+}
+
+// dropped rend les emplacements que les options écartent.
+//
+// Casque et cape se masquent en jeu par transmogrification, et l'API ne publie
+// ce masquage nulle part : la pièce masquée figure dans l'apparence comme les
+// autres. L'outil ne peut donc pas le déduire, et ces options sont la seule
+// façon de retrouver la silhouette que le joueur a sous les yeux.
+func (o Options) dropped() map[int]bool {
+	d := map[int]bool{}
+	if !o.Weapons {
+		d[blizzard.SlotMainHand], d[blizzard.SlotOffHand] = true, true
+		d[blizzard.SlotRanged] = true
+	}
+	if !o.Helmet {
+		d[blizzard.SlotHead] = true
+	}
+	if !o.Cloak {
+		d[blizzard.SlotBack] = true
+	}
+	return d
+}
+
+// Points d'attache du squelette.
+const (
+	attachShield        = 0
+	attachHandRight     = 1
+	attachHandLeft      = 2
+	attachShoulderRight = 5
+	attachShoulderLeft  = 6
+	attachHelmet        = 11
+	attachBack          = 12
+	attachBuckle        = 53
+)
+
+// Types d'inventaire qui changent la main ou le bras porteur.
+const (
+	invShield = 14
+	invBow    = 15
+)
+
+// visibleSlots porte les emplacements dont une pièce se voit sur la figurine.
+var visibleSlots = set(
+	blizzard.SlotHead, blizzard.SlotShoulder, blizzard.SlotShirt, blizzard.SlotChest,
+	blizzard.SlotWaist, blizzard.SlotLegs, blizzard.SlotFeet, blizzard.SlotWrist,
+	blizzard.SlotHands, blizzard.SlotBack, blizzard.SlotMainHand, blizzard.SlotOffHand,
+	blizzard.SlotRanged, blizzard.SlotTabard,
+)
+
+// plainSlots porte les emplacements qu'on écarte sciemment : un bijou ne pose
+// aucun modèle sur le personnage, et se taire à son sujet est juste.
+//
+// Les nommer un par un plutôt que de tout écarter sauf les emplacements connus
+// est ce qui permet à un emplacement inattendu de se signaler. L'arme à
+// distance des éditions Classic a disparu des mois sans un mot, parce qu'une
+// liste blanche ne distingue pas ce qu'on ignore de ce qu'on n'a pas prévu.
+var plainSlots = set(
+	blizzard.SlotNeck, blizzard.SlotFinger1, blizzard.SlotFinger2,
+	blizzard.SlotTrinket1, blizzard.SlotTrinket2,
+)
+
+// handSlots porte les emplacements dont le modèle se pose dans une main.
+var handSlots = set(blizzard.SlotMainHand, blizzard.SlotOffHand, blizzard.SlotRanged)
+
+// assembler accumule la figurine autour d'un corps déjà posé.
+type assembler struct {
+	*lookup
+	sex, class int
+	load       m2.Loader
+	log        func(string, ...any)
+	body       *m2.Model
+	pose       []m2.Mat
+	figure     *Figure
+}
+
+// strip retire de la fiche les pièces que les options écartent, et dit
+// lesquelles le personnage portait vraiment.
+//
+// Le retrait a lieu avant la résolution des tables, et non après : une pièce
+// ne fait pas que poser son modèle, elle commande aussi des sections du corps.
+// Un casque retiré trop tard laisserait le crâne dégarni qu'il masquait, et la
+// figurine sortirait chauve sous un casque absent.
+func strip(ch *blizzard.Character, opt Options, log func(string, ...any)) *blizzard.Character {
+	dropped := opt.dropped()
+	kept := make([]blizzard.Item, 0, len(ch.Items))
+	for _, it := range ch.Items {
+		if !dropped[it.Slot] {
+			kept = append(kept, it)
+			continue
+		}
+		if visibleSlots[it.Slot] {
+			log("%s retiré à la demande", blizzard.SlotName(it.Slot))
+		}
+	}
+	beast := ch.Pet
+	if beast != nil && !opt.Pet {
+		log("familier retiré à la demande")
+		beast = nil
+	}
+	if len(kept) == len(ch.Items) && beast == ch.Pet {
+		return ch
+	}
+	trimmed := *ch
+	trimmed.Items, trimmed.Pet = kept, beast
+	return &trimmed
+}
+
+// Build assemble la figurine. Une pièce illisible est signalée et ignorée ; un
+// corps illisible arrête tout.
+func Build(ctx context.Context, src *gamedata.Source, ch *blizzard.Character, opt Options) (*Figure, error) {
+	ch = strip(ch, opt, src.Log)
+	l, err := resolve(ctx, src, ch)
+	if err != nil {
+		return nil, err
+	}
+	a := &assembler{
+		lookup: l, sex: sexOf(ch), class: ch.Class, log: src.Log, figure: &Figure{},
+		load: func(id int) ([]byte, error) { return src.File(ctx, id) },
+	}
+	if err := a.addBody(); err != nil {
+		return nil, err
+	}
+	for _, s := range l.skinned {
+		if s.empty() {
+			continue
+		}
+		if err := a.addWorn(s.file, func(g int) bool { return g == s.geoset }); err != nil {
+			a.log("%s ignorée : %v", s.describe(), err)
+		}
+	}
+	for _, it := range l.items {
+		a.addItem(it)
+	}
+	// Le familier vient en dernier : il se place par rapport à la figurine
+	// entière, épaulières et armes comprises.
+	if l.pet != nil {
+		if err := a.addPet(l.pet); err != nil {
+			a.log("familier ignoré : %v", err)
+		}
+	}
+	return a.figure, ctx.Err()
+}
+
+// addBody charge le corps, fixe la pose et mesure sa hauteur.
+func (a *assembler) addBody() error {
+	body, err := m2.Load(a.bodyFile, a.load)
+	if err != nil {
+		return err
+	}
+	right, left := false, false
+	for _, it := range a.items {
+		switch it.attachment() {
+		case attachHandRight:
+			right = true
+		case attachHandLeft:
+			left = true
+		}
+	}
+	pose, err := body.Skeleton.Pose(right, left)
+	switch {
+	case errors.Is(err, m2.ErrIncompletePose):
+		a.log("corps %d : %v", a.bodyFile, err)
+	case err != nil:
+		return err
+	}
+	points, err := body.Skin(pose)
+	if err != nil {
+		return fmt.Errorf("corps %d : %w", a.bodyFile, err)
+	}
+	a.body, a.pose = body, pose
+	f := a.figure
+	f.add(body, points, a.visible())
+	if len(f.Triangles) == 0 {
+		return fmt.Errorf("le modèle de corps %d n'a aucune surface visible", a.bodyFile)
+	}
+	f.BodyMin, f.BodyMax = math.Inf(1), math.Inf(-1)
+	for _, t := range f.Triangles {
+		for _, v := range t {
+			f.BodyMin, f.BodyMax = math.Min(f.BodyMin, v[2]), math.Max(f.BodyMax, v[2])
+		}
+	}
+	return nil
+}
+
+// attachment désigne la main ou le bras qui porte l'objet, -1 pour le reste.
+func (it wornItem) attachment() int {
+	switch {
+	case it.display.models == [2]int{}:
+		return -1
+	case it.invType == invShield && it.slot == blizzard.SlotOffHand:
+		return attachShield
+	case !handSlots[it.slot]:
+		return -1
+	// Un arc se tient de la main qui ne tire pas ; une arme à feu et une
+	// arbalète s'épaulent de l'autre côté, comme une arme de mêlée.
+	case it.invType == invBow, it.slot == blizzard.SlotOffHand:
+		return attachHandLeft
+	}
+	return attachHandRight
+}
+
+// addItem répartit les modèles d'un objet entre points d'attache et squelette.
+//
+// La plupart des pièces d'armure n'ont pas de modèle : un plastron, un pantalon
+// ou des gants ne sont qu'une texture posée sur le corps, au plus complétée de
+// sections. Le cas est donc banal et non une anomalie — mais il se dit, faute
+// de quoi la figurine paraît avoir perdu son armure.
+func (a *assembler) addItem(it wornItem) {
+	if it.display.models == [2]int{} {
+		a.log("%s : aucun modèle à poser ; sa forme tient aux sections du corps, son détail est peint et ne s'imprime pas", blizzard.SlotName(it.slot))
+		return
+	}
+	// place rend vrai quand le modèle a effectivement rejoint la figurine.
+	place := func(model, side, attachment int) bool {
+		resource := it.display.models[model]
+		if resource == 0 {
+			return false
+		}
+		file := a.pickFile(resource, a.sex, a.class, side)
+		if file == 0 {
+			a.log("%s : aucun modèle pour cette race, apparence %d", blizzard.SlotName(it.slot), it.display.id)
+			return false
+		}
+		var err error
+		if attachment >= 0 {
+			err = a.addAttached(file, attachment)
+		} else {
+			err = a.addWorn(file, wornGeosets(it))
+		}
+		if err != nil {
+			a.log("%s ignoré : %v", blizzard.SlotName(it.slot), err)
+		}
+		return err == nil
+	}
+
+	switch it.slot {
+	case blizzard.SlotHead:
+		place(0, -1, attachHelmet)
+		place(1, -1, -1)
+	case blizzard.SlotBack:
+		place(0, -1, attachBack)
+		place(1, -1, -1)
+	case blizzard.SlotShoulder:
+		if it.left {
+			place(0, 0, attachShoulderLeft)
+		} else if it.display.models[1] != 0 {
+			place(1, 1, attachShoulderRight)
+		}
+	case blizzard.SlotMainHand, blizzard.SlotOffHand, blizzard.SlotRanged:
+		place(0, -1, it.attachment())
+	case blizzard.SlotWaist:
+		// La sangle vient du groupe que la pièce réclame au corps ; sans lui,
+		// elle est peinte et seule la boucle a une forme.
+		buckle, strap := false, it.display.groups[0] != 0
+		for i, resource := range it.display.models {
+			if resource == 0 {
+				continue
+			}
+			// Une boucle n'est pas déclinée par race, à la différence des
+			// pièces qui épousent le corps.
+			if _, fitted := a.components[a.pickFile(resource, a.sex, a.class, -1)]; fitted {
+				if place(i, -1, -1) {
+					strap = true
+				}
+			} else if place(i, -1, attachBuckle) {
+				buckle = true
+			}
+		}
+		if buckle && !strap {
+			a.log("%s : seule la boucle a une forme ; la sangle est peinte et ne s'imprime pas", blizzard.SlotName(it.slot))
+		}
+	default:
+		for i := range it.display.models {
+			place(i, -1, -1)
+		}
+	}
+}
+
+// addAttached pose un modèle rigide sur un point d'attache.
+func (a *assembler) addAttached(file, attachment int) error {
+	m, err := m2.Load(file, a.load)
+	if err != nil {
+		return err
+	}
+	for _, at := range a.body.Attachments {
+		if at.ID != attachment || at.Bone >= len(a.pose) {
+			continue
+		}
+		place := a.pose[at.Bone].Mul(m2.Translation(at.Pos))
+		points := make([]m2.Vec3, len(m.Vertices))
+		for i, v := range m.Vertices {
+			points[i] = place.Apply(v.Pos)
+		}
+		a.figure.add(m, points, func(int) bool { return true })
+		return nil
+	}
+	return fmt.Errorf("point d'attache %d absent du corps", attachment)
+}
+
+// addWorn ajoute un modèle qui suit le squelette du personnage.
+func (a *assembler) addWorn(file int, visible func(int) bool) error {
+	m, err := m2.Load(file, a.load)
+	if err != nil {
+		return err
+	}
+	points, err := m.Skin(m.Skeleton.Borrow(a.body.Skeleton, a.pose))
+	if err != nil {
+		return fmt.Errorf("modèle %d : %w", file, err)
+	}
+	before := len(a.figure.Triangles)
+	a.figure.add(m, points, visible)
+	if len(a.figure.Triangles) == before {
+		return fmt.Errorf("aucune section du modèle %d ne correspond", file)
+	}
+	return nil
+}
+
+// add retient les sections visibles d'un modèle, halos exclus.
+func (f *Figure) add(m *m2.Model, points []m2.Vec3, visible func(int) bool) {
+	for _, s := range m.Sections {
+		if s.Glow || !visible(s.Geoset) {
+			continue
+		}
+		for _, t := range s.Triangles {
+			f.Triangles = append(f.Triangles, Triangle{points[t[0]], points[t[1]], points[t[2]]})
+		}
+	}
+}

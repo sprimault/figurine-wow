@@ -1,0 +1,90 @@
+# Journal des versions
+
+Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
+
+SemVer avec la clause du zéro : **en `0.x`, rien n'est imposé**. Le mineur
+marque une étape de [`ROADMAP.md`](ROADMAP.md), pas une rupture — tout le reste
+s'accumule en correctif.
+
+Un titre de section s'écrit `## [version] — date — titre`. La publication en tire
+le nom et les notes de la version : ce qui est relu ici est ce qui sera lu sur la
+page des versions. **Une section absente arrête la publication.**
+
+La section en cours s'écrit `## [Non publié]`, et chaque lot y ajoute ce qu'il
+change. Elle prend son numéro et sa date au moment du tag.
+
+Chaque section est **bilingue, français d'abord, séparé par `***`**. Ce préambule
+reste en français : il n'est jamais publié.
+
+## [Non publié]
+
+### Ajouté
+
+- Lecture d'un personnage par l'API de Blizzard, pour Retail, Classic, Era,
+  Anniversary et Forever, avec repli sur l'équipement quand l'apparence n'est pas
+  publiée.
+- Lecture des modèles dans l'installation du jeu, avec repli sur wago.tools.
+- Assemblage du corps, de l'armure et des armes, en pose debout.
+- Maillage STL fermé, avec une épaisseur minimale.
+- Les pièces dont le relief n'est qu'une texture sont nommées, au lieu d'être
+  passées sous silence.
+- Les éclats plus fins que l'épaisseur minimale sont écartés du maillage et
+  comptés à part.
+- Une animation de pose absente est signalée, au lieu de sortir une figurine
+  bras écartés ou une arme dans une main ouverte.
+- Un sommet qu'aucun os n'entraîne arrête le modèle, au lieu de le disloquer
+  sans un mot.
+- Un personnage introuvable nomme les causes possibles : l'API ne publie pas
+  tous les personnages qu'on voit en jeu.
+- `-sans-casque` et `-sans-cape` retirent une pièce que le joueur masque en
+  jeu, ce que l'API ne publie pas. Le casque rend au crâne les sections qu'il
+  masquait.
+- Une ceinture réduite à sa boucle le dit : la sangle est peinte et n'a pas de
+  forme à imprimer.
+- Le familier de sortie d'un chasseur est posé au sol à côté de lui, à la taille
+  qu'il a en jeu. `-sans-familier` le laisse de côté.
+- L'arme à distance des éditions Classic, qui y a son propre emplacement, est
+  désormais posée : un arc dans la main qui ne tire pas, une arme à feu et une
+  arbalète de l'autre côté. Elle disparaissait sans un mot.
+- Un emplacement d'équipement que l'outil ne connaît pas se signale, au lieu
+  d'être écarté en silence comme un bijou.
+
+### Sécurité
+
+- La chaîne d'outils Go est fixée à la 1.27.5, qui corrige quatorze failles de
+  la bibliothèque standard.
+
+***
+
+### Added
+
+- Character lookup through Blizzard's API, for Retail, Classic, Era, Anniversary
+  and Forever, falling back to equipment when appearance is not published.
+- Models read from the game installation, falling back to wago.tools.
+- Body, armour and weapons assembled in a standing pose.
+- Closed STL mesh, with a minimum thickness.
+- Pieces whose relief is only a texture are named instead of silently skipped.
+- Specks thinner than the minimum thickness are dropped from the mesh and
+  counted separately.
+- A missing pose animation is reported, instead of producing a figure with its
+  arms spread or a weapon in an open hand.
+- A vertex no bone drives stops the model, instead of dislocating it silently.
+- A character not found names the possible causes: the API does not publish
+  every character that shows up in game.
+- `-sans-casque` and `-sans-cape` drop a piece the player hides in game, which
+  the API does not publish. Dropping the helmet gives the skull back the
+  sections it hid.
+- A belt that comes down to its buckle says so: the strap is painted and has no
+  shape to print.
+- A hunter's summoned pet is placed on the ground beside them, at the size it
+  has in game. `-sans-familier` leaves it out.
+- The ranged weapon of Classic editions, which have a slot of their own for it,
+  is now placed: a bow in the hand that does not draw, a gun or crossbow on the
+  other side. It used to vanish without a word.
+- An equipment slot the tool does not know about is reported, instead of being
+  dropped as silently as a ring.
+
+### Security
+
+- The Go toolchain is pinned to 1.27.5, which fixes fourteen standard library
+  vulnerabilities.

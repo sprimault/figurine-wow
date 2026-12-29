@@ -1,0 +1,121 @@
+# figurine-wow
+
+English: [README.md](README.md)
+
+[![Vérification](https://github.com/sprimault/figurine-wow/actions/workflows/ci.yml/badge.svg)](https://github.com/sprimault/figurine-wow/actions/workflows/ci.yml)
+
+Du nom d'un personnage de World of Warcraft à un STL fermé, prêt à trancher.
+Retail, Classic et Forever, en un seul exécutable : ni Blender, ni visionneuse de
+modèles, ni réparateur de maillage.
+
+Apache 2.0 — [`LICENSE`](LICENSE), et [`THIRD-PARTY-NOTICES`](THIRD-PARTY-NOTICES)
+pour ce que le binaire incorpore.
+
+> [!IMPORTANT]
+> Ce projet n'est ni affilié à Blizzard Entertainment, ni approuvé par Blizzard.
+> Il ne contient aucun fichier du jeu. Les modèles qu'il lit appartiennent à
+> Blizzard : une figurine se garde pour soi, elle ne se vend pas et son maillage
+> ne se diffuse pas.
+
+## État
+
+**La chaîne tourne de bout en bout sur Retail et sur Forever** : API, lecture de
+l'installation, pose, habillage et STL fermé. Elle reste par ailleurs éprouvée
+par des tests sur des fichiers fabriqués.
+
+Restent à confronter Classic, Era et Anniversary, le repli sur wago.tools pour un
+modèle que le lanceur n'a pas téléchargé, l'épaulière gauche quand elle diffère
+de la droite — et l'impression elle-même. La première étape de la
+[feuille de route](ROADMAP.md) n'est donc pas close.
+
+## Utiliser
+
+L'API de Blizzard demande un client gratuit, à créer sur
+<https://develop.battle.net>. L'outil le lit dans l'environnement :
+
+```powershell
+$env:BLIZZARD_CLIENT_ID = "..."
+$env:BLIZZARD_CLIENT_SECRET = "..."
+
+figurine-wow -jeu retail  "Nom-Royaume"
+figurine-wow -jeu forever "Prénom Nom"
+```
+
+Ces deux variables peuvent aussi vivre dans un fichier `.env` du dossier
+courant, une ligne `NOM=valeur` chacune, que `.gitignore` écarte :
+
+```ini
+BLIZZARD_CLIENT_ID=...
+BLIZZARD_CLIENT_SECRET=...
+```
+
+Une variable déjà définie dans l'environnement l'emporte sur le fichier. Le
+secret ne se passe jamais en option de la ligne de commande : il s'afficherait
+dans la liste des processus et dans l'historique du terminal.
+
+Deux fichiers en sortent : la fiche du personnage (`.json`) et le maillage
+(`.stl`). La fiche se corrige à la main et se reprend sans repasser par l'API,
+avec `-depuis personnage.json`.
+
+Le client ne sert qu'à lire le personnage : `-depuis` rejoue toute la chaîne sans
+lui et sans réseau. Il n'est lié à aucun compte de jeu, et donne accès à tout
+personnage que l'API publie — pas seulement aux vôtres.
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `-jeu` | `retail` | `retail`, `classic` (progression), `era`, `anniversary`, `forever` |
+| `-region` | `eu` | `eu`, `us`, `kr`, `tw` |
+| `-hauteur` | `150` | hauteur du corps en mm, casque et armes en plus |
+| `-epaisseur` | `0.8` | épaisseur minimale des parois en mm |
+| `-resolution` | `0.3` | finesse du maillage en mm |
+| `-sans-armes` | | mains vides |
+| `-sans-casque` | | retirer le casque, et rendre au crâne ce qu'il masquait |
+| `-sans-cape` | | retirer la cape |
+| `-sans-familier` | | ne pas poser le familier du chasseur |
+| `-installation` | `auto` | dossier de World of Warcraft ; `""` pour s'en passer |
+| `-sortie` | | nom du fichier STL |
+| `-depuis` | | reprendre une fiche enregistrée |
+
+`figurine-wow version` affiche la version installée.
+
+### Ce que l'outil lit sur le réseau
+
+- **l'API de Blizzard**, pour l'apparence du personnage ;
+- **[wago.tools](https://wago.tools)**, pour les tables du jeu, et pour les
+  modèles qui manquent à l'installation locale. Tout est gardé en cache, par
+  version du jeu.
+
+## Limites
+
+- Seule la géométrie est reprise. Un détail peint dans la texture, ou découpé par
+  sa transparence, n'apparaît pas en relief.
+- Les surfaces sont gonflées d'une demi-épaisseur, soit 0,4 mm par défaut : c'est
+  ce qui donne du corps aux capes et aux cheveux.
+- Quand l'édition du jeu ne publie pas l'apparence détaillée, le visage et la
+  coiffure sont ceux par défaut, et l'outil le dit.
+- Les worgens et les dracthyrs sortent sous leur forme non humaine.
+
+## Construire
+
+```
+make build     # binaire dans .tmp/
+make test
+make lint
+```
+
+Go suffit, le module n'a aucune dépendance. Voir
+[`docs/construction.md`](docs/construction.md).
+
+## Pour aller plus loin
+
+- [`docs/conception.md`](docs/conception.md) — la chaîne complète, et ce que
+  chaque choix écarte
+- [`docs/go.md`](docs/go.md) — conventions de code et doctrine de test
+- [`ROADMAP.md`](ROADMAP.md) — les étapes, et ce qui est hors périmètre
+- [`CONTRIBUTING.fr.md`](CONTRIBUTING.fr.md) — ce sur quoi une contribution est
+  jugée
+
+Les règles d'habillage — les correspondances entre équipement et sections de
+modèle, l'ordre de recouvrement des pièces, et les sections montrées par défaut
+— viennent de [wow.export](https://github.com/Kruithne/wow.export), sous licence
+MIT.

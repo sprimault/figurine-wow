@@ -1,0 +1,20 @@
+figurine-wow
+Copyright 2026 Stéphane Primault <sprimault@users.noreply.github.com>
+
+Ce produit est distribué sous licence Apache 2.0. Voir LICENSE.
+
+World of Warcraft et Blizzard Entertainment sont des marques de Blizzard
+Entertainment, Inc. Ce projet n'est ni affilié à Blizzard, ni approuvé par
+Blizzard. Il ne contient et ne distribue aucun fichier du jeu : les modèles qu'il
+lit restent la propriété de Blizzard, et la licence de cet outil ne s'étend pas
+aux maillages qui en sont tirés.
+
+***
+
+This product is licensed under the Apache License, Version 2.0. See LICENSE.
+
+World of Warcraft and Blizzard Entertainment are trademarks of Blizzard
+Entertainment, Inc. This project is neither affiliated with nor endorsed by
+Blizzard. It contains and distributes no game file: the models it reads remain
+the property of Blizzard, and this tool's license does not extend to the meshes
+derived from them.

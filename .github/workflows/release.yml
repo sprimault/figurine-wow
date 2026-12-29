@@ -1,0 +1,104 @@
+# Copyright 2026 Stéphane Primault <sprimault@users.noreply.github.com>
+# SPDX-License-Identifier: Apache-2.0
+
+# Publication d'une version, déclenchée par un tag.
+#
+# Une seule machine produit les cinq cibles : le module n'a aucune dépendance,
+# donc pas de cgo. La version est créée en brouillon, pour une dernière
+# relecture avant qu'elle soit visible.
+
+name: Publication
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  binaires:
+    name: Binaires
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # L'attestation lie chaque archive au commit et à la chaîne qui l'a
+      # produite. C'est le seul contrepoids crédible à des binaires non signés.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # En premier : une section absente du CHANGELOG arrête tout avant la
+      # moindre compilation.
+      - name: Notes de version
+        id: notes
+        run: |
+          bash tools/release/notes.sh "$GITHUB_REF_NAME" notes.md >> "$GITHUB_OUTPUT"
+          cat notes.md
+
+      # Sans cache : il est alimenté par les jobs de ci.yml, et go build ne
+      # revérifie pas les objets compilés qu'il en restaure.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: false
+
+      # ci.yml n'écoute pas les tags : sans ce garde-fou, un tag posé sur un
+      # commit rouge publierait quand même.
+      - name: Tests
+        run: make test
+
+      - name: Construction
+        run: make binaries VERSION="${GITHUB_REF_NAME#v}"
+
+      - name: Version injectée
+        run: |
+          obtenue=$(./dist/figurine-wow_linux_amd64 version)
+          attendue="figurine-wow ${GITHUB_REF_NAME#v}"
+          if [ "$obtenue" != "$attendue" ]; then
+            echo "version « $obtenue », attendue « $attendue »" >&2
+            exit 1
+          fi
+
+      # LICENSE, NOTICE et THIRD-PARTY-NOTICES vont dans l'archive et non à
+      # côté : les licences les exigent à la redistribution, et personne ne
+      # télécharge un fichier séparé.
+      - name: Archives
+        run: |
+          mkdir -p publication
+          for binaire in dist/figurine-wow_*; do
+            nom=$(basename "$binaire")
+            cible=${nom%.exe}
+            executable=figurine-wow
+            [ "$nom" != "$cible" ] && executable=figurine-wow.exe
+            paquet="figurine-wow_${GITHUB_REF_NAME#v}_${cible#figurine-wow_}"
+            mkdir -p "paquets/$paquet"
+            cp "$binaire" "paquets/$paquet/$executable"
+            cp LICENSE NOTICE THIRD-PARTY-NOTICES "paquets/$paquet/"
+            if [ "$executable" = figurine-wow.exe ]; then
+              (cd paquets && zip -qr "../publication/$paquet.zip" "$paquet")
+            else
+              tar -czf "publication/$paquet.tar.gz" -C paquets "$paquet"
+            fi
+          done
+          cd publication
+          # Sur les archives et non sur les binaires : c'est ce que la personne
+          # télécharge, donc ce qu'elle peut vérifier.
+          sha256sum figurine-wow_* > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: "publication/figurine-wow_*"
+
+      # Le titre passe par l'environnement : il vient du CHANGELOG, qu'une PR
+      # peut modifier, et recopié tel quel dans le script il s'y exécuterait.
+      - name: Version en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITRE: ${{ steps.notes.outputs.titre }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft \
+            --title "$TITRE" --notes-file notes.md publication/*

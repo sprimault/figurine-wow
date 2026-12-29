@@ -1,0 +1,32 @@
+version: "2"
+
+# misspell n'est pas dans la liste : ses dictionnaires sont anglais et il n'en
+# existe pas de français. Le bruit finirait par faire ignorer la sortie entière.
+linters:
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - revive
+    - gocritic
+
+  settings:
+    revive:
+      rules:
+        - name: exported
+          disabled: false
+
+  exclusions:
+    rules:
+      # Les tests écrivent dans des tampons en mémoire et des réponses HTTP
+      # d'essai, dont l'échec se verrait à l'assertion suivante.
+      - linters:
+          - errcheck
+        path: _test\.go
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

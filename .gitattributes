@@ -1,0 +1,17 @@
+# Normalisation des fins de ligne. Indispensable quand le dépôt est alimenté
+# depuis Windows et consommé sous Linux.
+* text=auto eol=lf
+
+# Doivent rester en LF quoi qu'il arrive
+*.sh text eol=lf
+*.go text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+Makefile text eol=lf
+
+# Binaire, jamais converti
+*.stl binary
+*.png binary
+*.zip binary
+*.gz binary
+*.exe binary
