@@ -21,8 +21,9 @@ n'ont pas exercés.
 - la pose debout quand l'animation est à part et non dans le squelette ;
 - l'épaulière gauche quand elle diffère de la droite.
 
-Livrée quand un personnage de chaque édition sort reconnaissable, équipement
-compris, et s'imprime sans réparation.
+Livrée quand un personnage de Retail et un de Forever sortent reconnaissables,
+équipement compris, et s'impriment sans réparation. Les trois autres éditions
+sont l'étape 2.
 
 ## 2 — Classic, Era et Anniversary
 
