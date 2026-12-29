@@ -87,6 +87,17 @@ type Character struct {
 	NoHelmet  bool `json:"sans_casque,omitempty"`
 	NoCloak   bool `json:"sans_cape,omitempty"`
 	NoWeapons bool `json:"sans_armes,omitempty"`
+
+	// FallbackRace désigne la race dont le personnage emprunte les modèles
+	// d'objet quand la sienne n'en a pas.
+	//
+	// Une édition qui ajoute une race lui donne son propre corps, sans dire de
+	// laquelle elle s'inspire : ni colonne parente dans ChrRaces, ni repli dans
+	// ChrModel, ni fichier de corps partagé. Les objets, eux, ne portent de
+	// modèle que pour les races d'origine, si bien qu'un casque disparaît faute
+	// de déclinaison. La ressemblance se voit à l'écran et nulle part dans les
+	// tables : c'est donc au joueur de la déclarer, une fois.
+	FallbackRace int `json:"race_de_repli,omitempty"`
 }
 
 // Pet est le familier qu'un chasseur a de sortie. Display suffit à retrouver le

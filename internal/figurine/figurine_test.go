@@ -222,8 +222,11 @@ const itemHeader = "ID,ModelResourcesID_0,ModelResourcesID_1,GeosetGroup_0,Geose
 
 // Un orc masculin : race 2, modèle 3, options 19 (visage) et 20 (coiffure).
 var tables = map[string]string{
-	"ChrRaceXChrModel": "ID,ChrRacesID,ChrModelID,Sex\n3,2,3,0\n4,2,4,1\n",
-	"ChrModel":         "ID,DisplayID,ModelFallbackChrModelID,HelmVisFallbackChrModelID\n3,51894,0,0\n4,51895,0,0\n",
+	// La race 96 partage le corps de la race 2 mais a son propre ChrModel, sans
+	// repli déclaré : c'est la forme qu'une édition prend quand elle ajoute une
+	// race, et celle qui laisse ses objets sans modèle.
+	"ChrRaceXChrModel": "ID,ChrRacesID,ChrModelID,Sex\n3,2,3,0\n4,2,4,1\n5,96,5,0\n",
+	"ChrModel":         "ID,DisplayID,ModelFallbackChrModelID,HelmVisFallbackChrModelID\n3,51894,0,0\n4,51895,0,0\n5,51894,0,0\n",
 	// Le familier d'essai : l'échelle 2 de l'affichage est un leurre, seules
 	// comptent celles du modèle, 1,5 × (0 valant 1).
 	"CreatureDisplayInfo":     "ID,ModelID,CreatureModelScale\n51894,6838,1\n60000,6900,2\n",
@@ -531,6 +534,52 @@ func TestRangedWeaponDropped(t *testing.T) {
 	}
 	if has(f, m2.Vec3{7, 0, 80}) {
 		t.Error("l'arc est resté en main malgré -sans-armes")
+	}
+}
+
+// TestFallbackRaceLendsItsModels garde le cas d'une race qu'une édition ajoute :
+// elle a son corps, mais aucun objet n'a de déclinaison pour elle, et son
+// ChrModel ne déclare pas de repli. Le casque disparaissait donc.
+//
+// Les tables ne portent nulle part la ressemblance entre cette race et celle
+// dont elle s'inspire : seule la fiche peut la dire. Le test garde aussi que
+// l'échec reste parlant quand elle ne la dit pas, en nommant les races qui ont
+// un modèle — un message qui constate laisse chercher dans les tables.
+func TestFallbackRaceLendsItsModels(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		fallback int
+		at       m2.Vec3
+		said     string
+	}{
+		{"sans repli déclaré", 0, m2.Vec3{}, "race_de_repli"},
+		{"repli sur la race 1", 1, m2.Vec3{1, 0, 50}, "modèle emprunté à la race 1"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := source(t, 0)
+			var said []string
+			src.Log = func(format string, args ...any) { said = append(said, fmt.Sprintf(format, args...)) }
+
+			ch := &blizzard.Character{Race: 96, FallbackRace: c.fallback,
+				Items: []blizzard.Item{{Slot: blizzard.SlotHead, ID: 10}}}
+			f, err := Build(context.Background(), src, ch, Options{Helmet: true, Cloak: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.at != (m2.Vec3{}) && !has(f, c.at) {
+				t.Errorf("le casque n'a pas été posé en %v", c.at)
+			}
+			if c.at == (m2.Vec3{}) && has(f, m2.Vec3{1, 0, 50}) {
+				t.Error("le casque a été posé alors qu'aucun repli n'est déclaré")
+			}
+			found := false
+			for _, s := range said {
+				found = found || strings.Contains(s, c.said)
+			}
+			if !found {
+				t.Errorf("rien n'a dit %q, journal : %v", c.said, said)
+			}
+		})
 	}
 }
 

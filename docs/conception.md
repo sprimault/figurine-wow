@@ -42,6 +42,14 @@ dans la fiche, et les reprises par `-depuis` n'ont plus à le redonner. Rien ne
 rallume une pièce que la fiche éteint : le masquage est une propriété du
 personnage, pas de la fois où on l'imprime.
 
+Elle porte enfin `race_de_repli`, pour la même raison. Une édition qui ajoute
+une race lui donne son propre corps sans dire de laquelle elle s'inspire : ni
+colonne parente, ni repli déclaré, ni fichier de corps partagé. Les objets, eux,
+n'ont de modèle que pour les races d'origine, si bien qu'un casque disparaît
+faute de déclinaison. La ressemblance se voit à l'écran et nulle part dans les
+tables ; la clé la déclare, et le modèle emprunté est annoncé. Faute de clé,
+l'échec nomme les races qui ont un modèle, pour que le choix soit immédiat.
+
 Elle porte aussi le familier, pour un chasseur : une route à part le donne, et
 seule la classe 3 l'a.
 
