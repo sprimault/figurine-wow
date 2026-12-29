@@ -82,6 +82,12 @@ player hides their helmet, so the answer comes from you — and once given, it i
 read back with the sheet instead of being asked again. They can also be written
 there by hand.
 
+The sheet also accepts `race_de_repli`. An edition that adds a race gives it a
+body of its own, but items only carry a model for the original races: a helmet
+then vanishes, and the tool names the races that do have one. Putting one of
+them under this key makes the character borrow its models, which is reported for
+every piece concerned.
+
 `figurine-wow version` prints the installed version. Messages are in French.
 
 ### What the tool reads from the network

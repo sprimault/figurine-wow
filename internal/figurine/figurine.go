@@ -253,8 +253,17 @@ func (a *assembler) addItem(it wornItem) {
 		}
 		file := a.pickFile(resource, a.sex, a.class, side)
 		if file == 0 {
-			a.log("%s : aucun modèle pour cette race, apparence %d", blizzard.SlotName(it.slot), it.display.id)
+			if races := a.racesWithModel(resource); len(races) > 0 {
+				a.log("%s : aucun modèle pour la race %d ; les races %v en ont un, race_de_repli dans la fiche en désigne une", blizzard.SlotName(it.slot), a.races[0], races)
+			} else {
+				a.log("%s : aucun modèle pour cette race, apparence %d", blizzard.SlotName(it.slot), it.display.id)
+			}
 			return false
+		}
+		// Un modèle emprunté se dit : la ressemblance vient du joueur, et une
+		// épaulière mal ajustée s'explique d'abord par là.
+		if c, ok := a.components[file]; ok && c.race == a.fallbackRace && c.race != a.races[0] {
+			a.log("%s : modèle emprunté à la race %d, faute d'un modèle pour la race %d", blizzard.SlotName(it.slot), c.race, a.races[0])
 		}
 		var err error
 		if attachment >= 0 {

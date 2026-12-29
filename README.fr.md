@@ -83,6 +83,12 @@ joueur masque son casque, donc la réponse vient de toi — et une fois donnée,
 elle se relit avec la fiche sans être redemandée. Elles s'y écrivent aussi à la
 main.
 
+La fiche accepte aussi `race_de_repli`. Une édition qui ajoute une race lui
+donne son propre corps, mais les objets n'ont de modèle que pour les races
+d'origine : un casque disparaît alors, et l'outil nomme les races qui en ont un.
+Mettre l'une d'elles sous cette clé lui fait emprunter ses modèles, ce qu'il
+annonce à chaque pièce concernée.
+
 `figurine-wow version` affiche la version installée.
 
 ### Ce que l'outil lit sur le réseau

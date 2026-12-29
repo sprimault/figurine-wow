@@ -65,10 +65,11 @@ type wornItem struct {
 
 // lookup contient les seules lignes de tables utiles au personnage traité.
 type lookup struct {
-	model     int
-	bodyFile  int
-	races     []int // la race, puis celles dont elle emprunte les modèles
-	helmRaces []int
+	model        int
+	bodyFile     int
+	races        []int // la race, puis celles dont elle emprunte les modèles
+	helmRaces    []int
+	fallbackRace int // la race déclarée dans la fiche, 0 si aucune
 
 	geosets map[int]map[int]bool // groupe → valeurs choisies
 	skinned []skinned
@@ -158,6 +159,17 @@ func (l *lookup) resolveBody(ctx context.Context, src *gamedata.Source, ch *bliz
 	}
 	l.races = chain(func(m model) int { return m.fallback })
 	l.helmRaces = chain(func(m model) int { return m.helm })
+	// La race déclarée ferme les deux chaînes : elle ne sert que là où le repli
+	// des tables n'a rien donné, et reste devant la déclinaison passe-partout.
+	l.fallbackRace = ch.FallbackRace
+	if r := l.fallbackRace; r != 0 {
+		if !slices.Contains(l.races, r) {
+			l.races = append(l.races, r)
+		}
+		if !slices.Contains(l.helmRaces, r) {
+			l.helmRaces = append(l.helmRaces, r)
+		}
+	}
 
 	creature := 0
 	err = src.Table(ctx, "CreatureDisplayInfo", []string{"ID", "ModelID"}, func(r gamedata.Row) {
@@ -441,6 +453,23 @@ func (l *lookup) resolveFiles(ctx context.Context, src *gamedata.Source, ch *bli
 		}
 	}
 	return err
+}
+
+// racesWithModel rend, triées, les races pour lesquelles une ressource porte un
+// modèle.
+//
+// Elle ne sert qu'au message d'échec : constater qu'aucun modèle ne convient
+// laisse démuni, alors que nommer les races qui en ont un désigne la valeur à
+// mettre dans race_de_repli.
+func (l *lookup) racesWithModel(resource int) []int {
+	var races []int
+	for _, f := range l.files[resource] {
+		if c, ok := l.components[f]; ok && c.race != 0 && !slices.Contains(races, c.race) {
+			races = append(races, c.race)
+		}
+	}
+	slices.Sort(races)
+	return races
 }
 
 // pickFile retient, parmi les déclinaisons d'un modèle, celle qui convient le

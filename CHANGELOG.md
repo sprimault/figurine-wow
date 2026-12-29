@@ -51,6 +51,10 @@ reste en français : il n'est jamais publié.
 - La fiche porte `sans_casque`, `sans_cape` et `sans_armes`. L'API ne publie
   nulle part qu'un joueur masque une pièce : la réponse vient du joueur, et elle
   s'enregistre au lieu d'être redemandée à chaque lancement.
+- La fiche porte `race_de_repli`, pour les races qu'une édition ajoute : leurs
+  objets n'ont de modèle que pour les races d'origine, et un casque disparaissait
+  faute de déclinaison. L'échec nomme désormais les races qui en ont un, et le
+  modèle emprunté est annoncé.
 
 ### Modifié
 
@@ -100,6 +104,13 @@ reste en français : il n'est jamais publié.
   other side. It used to vanish without a word.
 - An equipment slot the tool does not know about is reported, instead of being
   dropped as silently as a ring.
+- The sheet carries `sans_casque`, `sans_cape` and `sans_armes`. The API nowhere
+  publishes that a player hides a piece: the answer comes from the player, and
+  it is recorded instead of being asked again on every run.
+- The sheet carries `race_de_repli`, for races an edition adds: their items only
+  carry a model for the original races, and a helmet used to vanish for want of
+  a variant. The failure now names the races that do have one, and a borrowed
+  model is reported.
 
 ### Changed
 
