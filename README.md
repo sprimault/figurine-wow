@@ -76,6 +76,12 @@ access to any character the API publishes — not only your own.
 | `-sortie` | `characters/` | STL file to write |
 | `-depuis` | | reuse a saved character sheet |
 
+The three silhouette options are recorded in the sheet, under the keys
+`sans_casque`, `sans_cape` and `sans_armes`: the API nowhere publishes that a
+player hides their helmet, so the answer comes from you — and once given, it is
+read back with the sheet instead of being asked again. They can also be written
+there by hand.
+
 `figurine-wow version` prints the installed version. Messages are in French.
 
 ### What the tool reads from the network

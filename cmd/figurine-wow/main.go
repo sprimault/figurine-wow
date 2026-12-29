@@ -67,9 +67,9 @@ func start() int {
 	flag.Float64Var(&c.height, "hauteur", 150, "hauteur du corps en mm, casque et armes en plus")
 	flag.Float64Var(&c.thickness, "epaisseur", 0.8, "épaisseur minimale des parois en mm")
 	flag.Float64Var(&c.voxel, "resolution", 0.3, "finesse du maillage en mm")
-	flag.BoolVar(&c.noWeapons, "sans-armes", false, "ne pas mettre les armes en main")
-	flag.BoolVar(&c.noHelmet, "sans-casque", false, "retirer le casque, comme le joueur qui le masque en jeu")
-	flag.BoolVar(&c.noCloak, "sans-cape", false, "retirer la cape, comme le joueur qui la masque en jeu")
+	flag.BoolVar(&c.noWeapons, "sans-armes", false, "ne pas mettre les armes en main ; s'inscrit dans la fiche")
+	flag.BoolVar(&c.noHelmet, "sans-casque", false, "retirer le casque, comme le joueur qui le masque en jeu ; s'inscrit dans la fiche")
+	flag.BoolVar(&c.noCloak, "sans-cape", false, "retirer la cape, comme le joueur qui la masque en jeu ; s'inscrit dans la fiche")
 	flag.BoolVar(&c.noPet, "sans-familier", false, "ne pas poser le familier du chasseur à côté du personnage")
 	flag.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
@@ -117,6 +117,7 @@ func run(ctx context.Context, c config) error {
 	if err := os.MkdirAll(filepath.Dir(c.out), 0o750); err != nil {
 		return err
 	}
+	recordSilhouette(ch, c)
 	if c.from == "" {
 		sheet := strings.TrimSuffix(c.out, filepath.Ext(c.out)) + ".json"
 		if err := writeSheet(sheet, ch); err != nil {
@@ -147,8 +148,11 @@ func run(ctx context.Context, c config) error {
 	}
 	logf("données : %s %s, %s", game.Product, src.Version, origin(src))
 
+	// Le familier reste sur le seul drapeau : l'API le publie, donc son absence
+	// se lit dans la fiche au lieu de s'y déclarer. Les trois autres y sont
+	// parce que rien ne les y met.
 	fig, err := figurine.Build(ctx, src, ch, figurine.Options{
-		Weapons: !c.noWeapons, Helmet: !c.noHelmet, Cloak: !c.noCloak, Pet: !c.noPet,
+		Weapons: !ch.NoWeapons, Helmet: !ch.NoHelmet, Cloak: !ch.NoCloak, Pet: !c.noPet,
 	})
 	if err != nil {
 		return err
@@ -267,6 +271,20 @@ func fileName(ch *blizzard.Character) string {
 // est créé à la demande, pour que rien ne soit à préparer avant le premier
 // lancement.
 const charactersDir = "characters"
+
+// recordSilhouette reporte sur la fiche les pièces que la ligne de commande
+// retire, avant qu'elle ne soit enregistrée.
+//
+// Drapeau et fiche se cumulent au lieu de s'écraser : un -sans-casque donné à un
+// appel de l'API s'inscrit dans la fiche, et les reprises par -depuis n'ont plus
+// à le redonner. Rien ne rallume une pièce que la fiche éteint — il faudrait
+// sinon un drapeau contraire par pièce, pour un cas qui ne se présente pas : le
+// masquage est une propriété du personnage, pas de la fois où on l'imprime.
+func recordSilhouette(ch *blizzard.Character, c config) {
+	ch.NoHelmet = ch.NoHelmet || c.noHelmet
+	ch.NoCloak = ch.NoCloak || c.noCloak
+	ch.NoWeapons = ch.NoWeapons || c.noWeapons
+}
 
 // outputPath rend le fichier STL à écrire : celui que -sortie demande, ou le nom
 // du personnage sous charactersDir. Un chemin donné prime, y compris hors de ce

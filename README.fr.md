@@ -77,6 +77,12 @@ personnage que l'API publie — pas seulement aux vôtres.
 | `-sortie` | `characters/` | fichier STL à écrire |
 | `-depuis` | | reprendre une fiche enregistrée |
 
+Les trois options de silhouette s'inscrivent dans la fiche, sous les clés
+`sans_casque`, `sans_cape` et `sans_armes` : l'API ne publie nulle part qu'un
+joueur masque son casque, donc la réponse vient de toi — et une fois donnée,
+elle se relit avec la fiche sans être redemandée. Elles s'y écrivent aussi à la
+main.
+
 `figurine-wow version` affiche la version installée.
 
 ### Ce que l'outil lit sur le réseau

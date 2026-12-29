@@ -74,6 +74,19 @@ type Character struct {
 	Choices []Choice `json:"personnalisation"`
 	Items   []Item   `json:"equipement"`
 	Pet     *Pet     `json:"familier,omitempty"`
+
+	// Les trois champs de silhouette ne viennent pas de l'API, qui ne publie
+	// nulle part qu'un joueur masque son casque ou sa cape : le réglage est
+	// local au client, et la pièce masquée figure dans l'apparence comme les
+	// autres. Vérifié sur les trois routes du profil — la racine, l'apparence
+	// et l'équipement —, où seule la transmogrification se lit.
+	//
+	// Ils sont donc dans la fiche pour que la réponse ne se redonne qu'une
+	// fois : un drapeau se retape à chaque lancement, une clé de la fiche se
+	// relit avec elle.
+	NoHelmet  bool `json:"sans_casque,omitempty"`
+	NoCloak   bool `json:"sans_cape,omitempty"`
+	NoWeapons bool `json:"sans_armes,omitempty"`
 }
 
 // Pet est le familier qu'un chasseur a de sortie. Display suffit à retrouver le

@@ -30,6 +30,36 @@ func TestOutputPath(t *testing.T) {
 	}
 }
 
+// TestRecordSilhouette garde le cumul du drapeau et de la fiche, et surtout
+// qu'une fiche qui éteint une pièce ne se rallume pas faute de drapeau : c'est
+// ce qui permet de ne répondre qu'une fois.
+func TestRecordSilhouette(t *testing.T) {
+	for _, c := range []struct {
+		name                   string
+		sheet, flags           config
+		helmet, cloak, weapons bool
+	}{
+		{"rien", config{}, config{}, false, false, false},
+		{"drapeau seul", config{}, config{noHelmet: true}, true, false, false},
+		{"fiche seule", config{noHelmet: true}, config{}, true, false, false},
+		{"les deux", config{noCloak: true}, config{noCloak: true}, false, true, false},
+		{"cumul de deux sources", config{noHelmet: true}, config{noWeapons: true}, true, false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ch := &blizzard.Character{
+				NoHelmet:  c.sheet.noHelmet,
+				NoCloak:   c.sheet.noCloak,
+				NoWeapons: c.sheet.noWeapons,
+			}
+			recordSilhouette(ch, c.flags)
+			if ch.NoHelmet != c.helmet || ch.NoCloak != c.cloak || ch.NoWeapons != c.weapons {
+				t.Errorf("casque=%v cape=%v armes=%v, attendu %v/%v/%v",
+					ch.NoHelmet, ch.NoCloak, ch.NoWeapons, c.helmet, c.cloak, c.weapons)
+			}
+		})
+	}
+}
+
 // TestFileNameFoldsAccents garde le dépliage des accents : un nom de fichier
 // voyage d'une machine à l'autre, pas le jeu de caractères qui le porte.
 func TestFileNameFoldsAccents(t *testing.T) {
