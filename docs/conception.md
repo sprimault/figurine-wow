@@ -175,3 +175,23 @@ accepte.
 
 L'épaisseur vaut au moins deux fois la résolution. En deçà, une feuille pourrait
 passer entre deux cellules et laisser l'extérieur entrer.
+
+**La grille détache de la poussière** là où le modèle est plus fin qu'une paroi :
+une pointe de cheveu, le bout d'un sabot, une lamelle devant un visage. Un
+morceau dont une dimension n'atteint pas l'épaisseur est écarté, et leur nombre
+est dit.
+
+Le seuil porte sur la plus petite dimension, et non sur la plus grande, parce
+que la solidification donne à toute pièce légitime au moins l'épaisseur demandée
+dans les trois directions. Un morceau plus mince que cela ne peut être qu'un
+fragment sectionné par la grille, dont les faces de coupe n'ont pas été
+gonflées ; sa longueur ne le rend pas imprimable pour autant.
+
+Les retirer ne touche pas à la fermeture, chaque morceau sortant fermé de la
+grille. Et si tout passait sous le seuil, rien n'est retiré : mieux vaut un
+fichier douteux qu'un fichier vide.
+
+Affiner la grille recollerait ces fragments au corps au lieu de les détacher,
+mais ne les rendrait pas imprimables : ils resteraient sous la buse, sans que
+rien ne le dise. Les écarter en les comptant est le parti inverse, et c'est
+celui que le troisième invariant commande.
