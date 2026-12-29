@@ -29,6 +29,11 @@ La fiche `.json` sépare ce qui demande un compte chez Blizzard de tout le reste
 Elle s'enregistre à chaque appel de l'API et se relit avec `-depuis` : changer de
 hauteur ou retirer une cape ne redemande rien au réseau.
 
+Elle part, avec le maillage, dans `characters/` sous le répertoire courant, que
+l'outil crée au besoin : rien n'est à préparer avant le premier lancement, et
+ces fichiers restent groupés au lieu de se mêler au reste. Un chemin donné à
+`-sortie` prime, le dossier étant un défaut commode et non une contrainte.
+
 Elle porte aussi le familier, pour un chasseur : une route à part le donne, et
 seule la classe 3 l'a.
 

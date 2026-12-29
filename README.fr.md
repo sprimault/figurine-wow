@@ -53,9 +53,10 @@ Une variable déjà définie dans l'environnement l'emporte sur le fichier. Le
 secret ne se passe jamais en option de la ligne de commande : il s'afficherait
 dans la liste des processus et dans l'historique du terminal.
 
-Deux fichiers en sortent : la fiche du personnage (`.json`) et le maillage
-(`.stl`). La fiche se corrige à la main et se reprend sans repasser par l'API,
-avec `-depuis personnage.json`.
+Deux fichiers en sortent, dans `characters/` que l'outil crée au besoin : la
+fiche du personnage (`.json`) et le maillage (`.stl`). La fiche se corrige à la
+main et se reprend sans repasser par l'API, avec
+`-depuis characters/personnage.json`.
 
 Le client ne sert qu'à lire le personnage : `-depuis` rejoue toute la chaîne sans
 lui et sans réseau. Il n'est lié à aucun compte de jeu, et donne accès à tout
@@ -73,7 +74,7 @@ personnage que l'API publie — pas seulement aux vôtres.
 | `-sans-cape` | | retirer la cape |
 | `-sans-familier` | | ne pas poser le familier du chasseur |
 | `-installation` | `auto` | dossier de World of Warcraft ; `""` pour s'en passer |
-| `-sortie` | | nom du fichier STL |
+| `-sortie` | `characters/` | fichier STL à écrire |
 | `-depuis` | | reprendre une fiche enregistrée |
 
 `figurine-wow version` affiche la version installée.

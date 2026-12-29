@@ -49,6 +49,12 @@ reste en français : il n'est jamais publié.
 - Un emplacement d'équipement que l'outil ne connaît pas se signale, au lieu
   d'être écarté en silence comme un bijou.
 
+### Modifié
+
+- La fiche et le maillage sont écrits dans `characters/`, que l'outil crée au
+  besoin, au lieu du répertoire courant. Un chemin donné à `-sortie` prime
+  toujours.
+
 ### Corrigé
 
 - Une lamelle détachée par la grille n'est plus annoncée comme une pièce à
@@ -91,6 +97,12 @@ reste en français : il n'est jamais publié.
   other side. It used to vanish without a word.
 - An equipment slot the tool does not know about is reported, instead of being
   dropped as silently as a ring.
+
+### Changed
+
+- The sheet and the mesh are written to `characters/`, which the tool creates as
+  needed, instead of the working directory. A path given to `-sortie` still
+  wins.
 
 ### Fixed
 

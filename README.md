@@ -52,9 +52,10 @@ A variable already set in the environment wins over the file. The secret never
 goes on the command line: it would show up in the process list and in the shell
 history.
 
-Two files come out: the character sheet (`.json`) and the mesh (`.stl`). The
-sheet can be edited by hand and reused without calling the API again, with
-`-depuis character.json`.
+Two files come out, in `characters/`, which the tool creates as needed: the
+character sheet (`.json`) and the mesh (`.stl`). The sheet can be edited by hand
+and reused without calling the API again, with
+`-depuis characters/character.json`.
 
 The client is only needed to read the character: `-depuis` replays the whole
 chain without it and without network. It is tied to no game account, and gives
@@ -72,7 +73,7 @@ access to any character the API publishes — not only your own.
 | `-sans-cape` | | drop the cloak |
 | `-sans-familier` | | leave out the hunter's pet |
 | `-installation` | `auto` | World of Warcraft folder; `""` to do without it |
-| `-sortie` | | name of the STL file |
+| `-sortie` | `characters/` | STL file to write |
 | `-depuis` | | reuse a saved character sheet |
 
 `figurine-wow version` prints the installed version. Messages are in French.
