@@ -16,10 +16,12 @@ type Mesh struct {
 	Triangles [][3]int32
 }
 
-// Solidify ferme la surface décrite par les triangles et lui donne partout au
-// moins l'épaisseur demandée.
-func Solidify(triangles [][3]Point, p Params) (*Mesh, error) {
-	g, err := newGrid(triangles, p)
+// Solidify ferme la surface décrite par les facettes et lui donne partout au
+// moins l'épaisseur demandée. Les facettes sont courbées d'après leurs
+// normales avant d'être échantillonnées : ce qui s'imprime suit la surface que
+// le modèle représente, et non les plans dont il est fait.
+func Solidify(facets []Facet, p Params) (*Mesh, error) {
+	g, err := newGrid(facets, p)
 	if err != nil {
 		return nil, err
 	}

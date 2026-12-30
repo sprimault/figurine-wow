@@ -184,15 +184,53 @@ mise à l'échelle ne les sépare : **l'agrandissement final s'applique aux deux
 et c'est lui qui leur rend le rapport de taille qu'ils ont en jeu. La hauteur
 demandée reste celle du personnage.
 
+## La courbure
+
+**Un modèle du jeu est taillé pour être vu de loin.** Un personnage complet tient
+en treize mille triangles : ramené à quinze centimètres, chaque facette couvre
+plusieurs millimètres, et la figurine sort taillée au couteau. Le jeu ne le
+montre pas parce qu'il éclaire avec les normales par sommet, qui décrivent une
+surface ronde là où la géométrie est plate.
+
+Ces normales sont employées ici pour la géométrie et non pour l'éclairage. Chaque
+facette est remplacée par le carreau de Bézier cubique qui passe par ses trois
+sommets en y épousant leurs normales, puis découpée en facettes plus petites
+posées sur ce carreau. Ce qui s'imprime suit la surface que le modèle
+représente, au lieu des plans dont il est fait.
+
+**La construction ne demande rien d'autre que la facette.** Deux facettes
+voisines partagent leurs sommets, donc leurs normales, donc la même courbe le
+long de leur arête commune : aucune ne doit connaître l'autre. C'est ce qui
+permet de découper chaque facette indépendamment, d'autant plus qu'elle est
+courbée, sans que des découpages différents ouvrent une fente — et de ne jamais
+garder les millions de facettes produites, puisqu'elles sont reportées sur la
+grille puis oubliées.
+
+Le découpage s'arrête quand l'écart au carreau passe sous le quart d'une cellule.
+En deçà, il se perd dans la quantification de la grille : affiner ne changerait
+plus le maillage extrait.
+
+**Une arête vive n'est pas une courbe.** Sur la tranche d'une lame, les deux
+bouts d'une arête portent les normales des deux faces opposées ; la courber
+gonflerait l'arme en fuseau. Ce qui sépare les deux cas n'est pas l'écart entre
+les normales — il vaut un angle droit sur une surface simplement très courbée,
+comme un octaèdre qui prétend être une boule — mais l'inclinaison de la normale
+dans l'axe de l'arête : elle y est parallèle sur une tranche, jamais sur un arc.
+Le calcul ne tient qu'à l'arête, donc les deux facettes qui la partagent
+concluent pareil et leur bord commun reste joint.
+
+La planche d'aperçu montre le modèle d'origine à gauche et le solide à droite :
+le gain s'y lit, puisque seule la colonne de droite passe par la courbure.
+
 ## Le maillage
 
 Les surfaces du jeu sont ouvertes, se traversent, et n'ont pas d'épaisseur. Un
 trancheur les refuse ou les remplit de travers.
 
 L'assemblage est donc rééchantillonné. Chaque cellule d'une grille reçoit sa
-distance à la surface ; l'extérieur est ce qu'on atteint depuis le bord sans
-approcher la surface à moins d'une demi-épaisseur, et **tout le reste est de la
-matière**. Trois propriétés en découlent :
+distance à la surface courbée ; l'extérieur est ce qu'on atteint depuis le bord
+sans approcher la surface à moins d'une demi-épaisseur, et **tout le reste est de
+la matière**. Trois propriétés en découlent :
 
 - les volumes fermés sont pleins ;
 - une cape ou une mèche reçoit l'épaisseur demandée ;

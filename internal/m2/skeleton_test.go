@@ -146,12 +146,81 @@ func TestSkin(t *testing.T) {
 		Bones:   [4]uint8{0, 1},
 	}}}
 	pose := []Mat{Translation(Vec3{10, 0, 0}), Translation(Vec3{0, 20, 0})}
-	points, err := m.Skin(pose)
+	points, _, err := m.Skin(pose)
 	if err != nil {
 		t.Fatalf("Skin : %v", err)
 	}
 	if points[0] != (Vec3{6, 11, 1}) {
 		t.Errorf("sommet en %v, attendu {6 11 1}", points[0])
+	}
+}
+
+// TestSkinTurnsNormalsWithoutMoving vérifie que la normale suit la rotation des
+// os sans suivre leur translation : une direction déplacée cesse d'être une
+// direction, et la figurine se courberait n'importe comment.
+func TestSkinTurnsNormalsWithoutMoving(t *testing.T) {
+	m := &Model{Vertices: []Vertex{{
+		Pos:     Vec3{1, 0, 0},
+		Normal:  Vec3{1, 0, 0},
+		Weights: [4]uint8{255},
+		Bones:   [4]uint8{0},
+	}}}
+	// Un quart de tour autour de z, puis un déplacement franc.
+	turn := Mat{{0, -1, 0, 7}, {1, 0, 0, 7}, {0, 0, 1, 7}}
+	points, normals, err := m.Skin([]Mat{turn})
+	if err != nil {
+		t.Fatalf("Skin : %v", err)
+	}
+	if points[0] != (Vec3{7, 8, 7}) {
+		t.Errorf("sommet en %v, attendu {7 8 7}", points[0])
+	}
+	if normals[0] != (Vec3{0, 1, 0}) {
+		t.Errorf("normale %v, attendu {0 1 0}", normals[0])
+	}
+}
+
+// TestSkinRenormalizes garde la longueur unité après moyenne : deux os qui
+// tournent différemment rendent une somme plus courte que un, et un carreau
+// construit sur une normale courte se bombe moins qu'il ne devrait.
+func TestSkinRenormalizes(t *testing.T) {
+	m := &Model{Vertices: []Vertex{{
+		Pos:     Vec3{0, 0, 0},
+		Normal:  Vec3{1, 0, 0},
+		Weights: [4]uint8{128, 128},
+		Bones:   [4]uint8{0, 1},
+	}}}
+	quarter := Mat{{0, -1, 0, 0}, {1, 0, 0, 0}, {0, 0, 1, 0}}
+	_, normals, err := m.Skin([]Mat{Identity, quarter})
+	if err != nil {
+		t.Fatalf("Skin : %v", err)
+	}
+	n := normals[0]
+	if d := math.Abs(math.Sqrt(n.Dot(n)) - 1); d > 1e-9 {
+		t.Errorf("normale %v de longueur %.6f, attendu 1", n, math.Sqrt(n.Dot(n)))
+	}
+	// À mi-chemin entre x et y, donc les deux composantes égales.
+	if math.Abs(n[0]-n[1]) > 1e-9 || n[2] != 0 {
+		t.Errorf("normale %v, attendue à mi-chemin entre {1 0 0} et {0 1 0}", n)
+	}
+}
+
+// TestSkinKeepsNormalWhenBonesCancel garde le repli : deux os opposés annulent
+// la direction, et le sommet reçoit celle de la pose de référence plutôt qu'un
+// vecteur nul, qui aplatirait son carreau.
+func TestSkinKeepsNormalWhenBonesCancel(t *testing.T) {
+	m := &Model{Vertices: []Vertex{{
+		Pos:     Vec3{0, 0, 0},
+		Normal:  Vec3{0, 0, 1},
+		Weights: [4]uint8{128, 128},
+		Bones:   [4]uint8{0, 1},
+	}}}
+	flip := Mat{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1, 0}}
+	_, normals, err := m.Skin([]Mat{Identity, flip})
+	if err != nil {
+		t.Fatalf("Skin : %v", err)
+	}
+	if normals[0] != (Vec3{0, 0, 1}) {
+		t.Errorf("normale %v, attendu celle de référence {0 0 1}", normals[0])
 	}
 }
 
@@ -177,9 +246,9 @@ func TestSkinRefusesVertexWithoutPose(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m := &Model{Vertices: []Vertex{c.vertex}}
-			points, err := m.Skin([]Mat{Identity})
-			if points != nil {
-				t.Errorf("sommets rendus malgré l'erreur : %v", points)
+			points, normals, err := m.Skin([]Mat{Identity})
+			if points != nil || normals != nil {
+				t.Errorf("sommets rendus malgré l'erreur : %v, %v", points, normals)
 			}
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("erreur %v, attendu « sommet 0 : %s »", err, c.want)

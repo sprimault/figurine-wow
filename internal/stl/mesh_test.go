@@ -9,8 +9,27 @@ import (
 	"testing"
 )
 
+// flat donne à chaque triangle les normales de son propre plan. Le carreau
+// construit sur de telles normales est le triangle lui-même : c'est ce qui
+// permet aux essais sur des formes anguleuses de mesurer la grille seule, sans
+// que la courbure vienne s'y mêler.
+func flat(triangles [][3]Point) []Facet {
+	out := make([]Facet, len(triangles))
+	for i, t := range triangles {
+		u, v := sub(t[1], t[0]), sub(t[2], t[0])
+		n := Point{u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]}
+		if d := math.Sqrt(dot(n, n)); d > 0 {
+			for k := range 3 {
+				n[k] /= d
+			}
+		}
+		out[i] = Facet{Points: t, Normals: [3]Point{n, n, n}}
+	}
+	return out
+}
+
 // box rend les douze triangles d'une boîte, ou dix si elle est ouverte.
-func box(lo, hi Point, skipTop bool) [][3]Point {
+func box(lo, hi Point, skipTop bool) []Facet {
 	at := func(i int) Point {
 		p := lo
 		for k := range 3 {
@@ -28,7 +47,7 @@ func box(lo, hi Point, skipTop bool) [][3]Point {
 	for _, f := range faces {
 		out = append(out, [3]Point{at(f[0]), at(f[1]), at(f[2])}, [3]Point{at(f[0]), at(f[2]), at(f[3])})
 	}
-	return out
+	return flat(out)
 }
 
 // check exige un maillage fermé, orienté et sans arête partagée par plus de
@@ -80,7 +99,7 @@ func TestClosedBoxIsFilled(t *testing.T) {
 // TestSheetGetsThickness ferme une feuille sans épaisseur, le cas d'une cape.
 func TestSheetGetsThickness(t *testing.T) {
 	sheet := [][3]Point{{{0, 0, 0}, {20, 0, 0}, {20, 0, 20}}, {{0, 0, 0}, {20, 0, 20}, {0, 0, 20}}}
-	m, err := Solidify(sheet, Params{Voxel: 0.3, Thickness: 0.8})
+	m, err := Solidify(flat(sheet), Params{Voxel: 0.3, Thickness: 0.8})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +160,7 @@ func TestRandomTriangles(t *testing.T) {
 			}
 			soup = append(soup, tr)
 		}
-		m, err := Solidify(soup, Params{Voxel: 0.2, Thickness: 0.4})
+		m, err := Solidify(flat(soup), Params{Voxel: 0.2, Thickness: 0.4})
 		if err != nil {
 			t.Fatal(err)
 		}

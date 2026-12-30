@@ -118,7 +118,10 @@ func (a *assembler) addPet(p *pet) error {
 	case err != nil:
 		return err
 	}
-	points, err := m.Skin(pose)
+	// La mise à l'échelle est uniforme et le reste des translations : ni
+	// l'une ni les autres ne tournent une direction, donc les normales
+	// traversent sans retouche.
+	points, normals, err := m.Skin(pose)
 	if err != nil {
 		return err
 	}
@@ -136,7 +139,7 @@ func (a *assembler) addPet(p *pet) error {
 	// Les sections d'une créature sont dans le groupe 0, montré en toutes
 	// circonstances ; le filtre reste celui du corps, pour la créature qui
 	// réclamerait un groupe comme une pièce d'armure le fait.
-	a.figure.add(m, points, defaultGeoset, p.supply)
+	a.figure.add(m, points, normals, defaultGeoset, p.supply)
 	if a.figure.Count() == before {
 		return fmt.Errorf("aucune section du modèle %d ne se montre", p.file)
 	}

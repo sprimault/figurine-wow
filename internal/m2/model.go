@@ -16,6 +16,11 @@ import (
 // Vertex est un sommet et les os qui l'entraînent.
 type Vertex struct {
 	Pos Vec3
+	// Normal est la direction de la surface au sommet. Elle ne décrit pas la
+	// facette, qui est plate, mais la surface courbe que le modèle approche :
+	// c'est ce qui permet de rendre au maillage la rondeur que le jeu ne
+	// simule qu'à l'éclairage.
+	Normal Vec3
 	// UV situe le sommet sur la texture de sa section. Un sommet en porte
 	// deux jeux ; le second ne sert qu'aux reflets d'environnement, et une
 	// figurine n'en a pas l'usage.
@@ -154,8 +159,7 @@ func parse(raw []byte, load Loader) (*Model, error) {
 		v.Pos = vec3(r, p)
 		copy(v.Weights[:], r.At(p+12, 4))
 		copy(v.Bones[:], r.At(p+16, 4))
-		// Les douze octets qui suivent les os portent la normale ; les
-		// coordonnées de texture viennent après.
+		v.Normal = vec3(r, p+20)
 		v.UV = [2]float64{r.F32(p + 32), r.F32(p + 36)}
 	}
 	n, o = r.Array(0x70, 4)
