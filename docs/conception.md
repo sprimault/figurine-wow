@@ -16,14 +16,25 @@ nom ─▶ fiche ─▶ identifiants ─▶ modèles posés ─▶ solide ─┬
 | `internal/blizzard` | API Profile, fiche du personnage | les modèles |
 | `internal/gamedata` | tables et fichiers du jeu, cache | leur contenu |
 | `internal/casc` | archives d'une installation locale | le réseau |
+| `internal/chunk` | lecture des fichiers binaires du jeu | ce qu'ils décrivent |
+| `internal/blp` | textures du jeu | où elles se posent |
 | `internal/m2` | modèles, squelettes, pose | l'équipement |
 | `internal/figurine` | règles d'habillage, assemblage | les archives, l'impression |
 | `internal/stl` | fermeture et écriture du maillage | le jeu |
 | `internal/render` | vues en niveaux de gris d'un maillage | d'où il vient |
 | `internal/viewer` | la page locale et la géométrie qu'elle demande | où elle est servie |
 
-`internal/casc`, `internal/m2`, `internal/stl`, `internal/render` et
-`internal/blizzard` n'importent aucun autre paquet du dépôt.
+`internal/casc`, `internal/stl`, `internal/render` et `internal/blizzard`
+n'importent aucun autre paquet du dépôt ; `internal/m2` et `internal/blp` n'en
+importent qu'un, `internal/chunk`.
+
+Ce paquet-là existe pour qu'il n'y ait **qu'une façon de lire un octet venu du
+jeu**. Un modèle et une texture n'ont rien en commun, mais tous deux sortent du
+disque de quelqu'un d'autre et peuvent être tronqués, chiffrés ou d'une autre
+version : le premier débordement est mémorisé, les lectures suivantes rendent
+des zéros, et l'erreur se teste une fois en fin de bloc au lieu de champ en
+champ. Deux mécaniques voudraient dire deux façons de se tromper, et c'est sur
+celle-ci que repose le refus de lire au-delà d'un bloc.
 
 ## La fiche
 

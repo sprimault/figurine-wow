@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+
+	"github.com/sprimault/figurine-wow/internal/chunk"
 )
 
 // Tailles des enregistrements et drapeaux des séquences.
@@ -71,41 +73,41 @@ type Skeleton struct {
 }
 
 // readSequences lit la table des animations.
-func readSequences(r *reader, at int) []sequence {
-	n, o := r.array(at, sequenceSize)
+func readSequences(r *chunk.Reader, at int) []sequence {
+	n, o := r.Array(at, sequenceSize)
 	out := make([]sequence, n)
 	for i := range out {
 		p := o + i*sequenceSize
-		out[i] = sequence{id: r.u16(p), variation: r.u16(p + 2), flags: r.u32(p + 12), alias: r.u16(p + 62)}
+		out[i] = sequence{id: r.U16(p), variation: r.U16(p + 2), flags: r.U32(p + 12), alias: r.U16(p + 62)}
 	}
 	return out
 }
 
 // readBones lit les os et situe leurs pistes.
-func readBones(r *reader, at int) []Bone {
-	n, o := r.array(at, boneSize)
+func readBones(r *chunk.Reader, at int) []Bone {
+	n, o := r.Array(at, boneSize)
 	out := make([]Bone, n)
 	for i := range out {
 		p := o + i*boneSize
 		out[i] = Bone{
 			// #nosec G115 -- champ signé, -1 vaut « aucun rôle ».
-			Key:    int(int32(r.u32(p))),
-			Parent: r.i16(p + 8),
-			CRC:    r.u32(p + 12),
+			Key:    int(int32(r.U32(p))),
+			Parent: r.I16(p + 8),
+			CRC:    r.U32(p + 12),
 			move:   readTrack(r, p+16),
 			rotate: readTrack(r, p+36),
 			scale:  readTrack(r, p+56),
-			Pivot:  r.vec3(p + 76),
+			Pivot:  vec3(r, p+76),
 		}
 	}
 	return out
 }
 
 // readTrack situe une piste.
-func readTrack(r *reader, p int) track {
-	t := track{global: r.u16(p + 2)}
-	t.nTimes, t.times = r.array(p+4, 8)
-	t.nValues, t.values = r.array(p+12, 8)
+func readTrack(r *chunk.Reader, p int) track {
+	t := track{global: r.U16(p + 2)}
+	t.nTimes, t.times = r.Array(p+4, 8)
+	t.nValues, t.values = r.Array(p+12, 8)
 	return t
 }
 
@@ -153,8 +155,8 @@ func readSkel(id int, load Loader) (set clipSet, attachments []Attachment, paren
 	if err != nil {
 		return set, nil, 0, err
 	}
-	err = chunks(raw, func(tag string, data []byte) error {
-		r := &reader{b: data}
+	err = chunk.Each(raw, func(tag string, data []byte) error {
+		r := chunk.New(data)
 		switch tag {
 		case "SKS1":
 			set.sequences = readSequences(r, 8)
@@ -164,11 +166,11 @@ func readSkel(id int, load Loader) (set clipSet, attachments []Attachment, paren
 		case "SKA1":
 			attachments = readAttachments(r, 0)
 		case "SKPD":
-			parent = r.u32(8)
+			parent = r.U32(8)
 		case "AFID":
 			set.files = parseAnimFiles(data)
 		}
-		return r.err
+		return r.Err()
 	})
 	if err != nil {
 		err = fmt.Errorf(".skel %d : %w", id, err)
@@ -222,7 +224,7 @@ func (s *Skeleton) clip(id int) (*clip, error) {
 // animData isole les données d'os d'un fichier .anim, découpé en blocs ou non.
 func animData(raw []byte) []byte {
 	var model, bones []byte
-	err := chunks(raw, func(tag string, data []byte) error {
+	err := chunk.Each(raw, func(tag string, data []byte) error {
 		switch tag {
 		case "AFM2":
 			model = data
@@ -241,40 +243,40 @@ func animData(raw []byte) []byte {
 }
 
 // first rend l'emplacement de la première clé d'une piste.
-func (c *clip) first(t track, size int) (*reader, int, bool) {
-	header := &reader{b: c.set.data}
+func (c *clip) first(t track, size int) (*chunk.Reader, int, bool) {
+	header := chunk.New(c.set.data)
 	index, data := c.index, c.external
 	if t.global != noGlobalSequence {
 		index, data = 0, nil
 	}
-	if index >= t.nTimes || index >= t.nValues || header.u32(t.times+8*index) == 0 {
+	if index >= t.nTimes || index >= t.nValues || header.U32(t.times+8*index) == 0 {
 		return nil, 0, false
 	}
-	count, offset := header.u32(t.values+8*index), header.u32(t.values+8*index+4)
+	count, offset := header.U32(t.values+8*index), header.U32(t.values+8*index+4)
 	if data == nil {
 		data = c.set.data
 	}
-	if count == 0 || header.err != nil || offset+size > len(data) {
+	if count == 0 || header.Err() != nil || offset+size > len(data) {
 		return nil, 0, false
 	}
-	return &reader{b: data}, offset, true
+	return chunk.New(data), offset, true
 }
 
 // local calcule la transformation propre d'un os autour de son pivot.
 func (c *clip) local(b *Bone, pivot Vec3) Mat {
 	m := Translation(pivot)
 	if r, o, ok := c.first(b.move, 12); ok {
-		m = m.Mul(Translation(r.vec3(o)))
+		m = m.Mul(Translation(vec3(r, o)))
 	}
 	if r, o, ok := c.first(b.rotate, 8); ok {
 		var q [4]float64
 		for i := range q {
-			q[i] = (float64(r.u16(o+2*i)) - 32767) / 32767
+			q[i] = (float64(r.U16(o+2*i)) - 32767) / 32767
 		}
 		m = m.Mul(rotation(q))
 	}
 	if r, o, ok := c.first(b.scale, 12); ok {
-		v := r.vec3(o)
+		v := vec3(r, o)
 		m = m.Mul(Mat{{v[0]}, {0, v[1]}, {0, 0, v[2]}})
 	}
 	return m.Mul(Translation(Vec3{-pivot[0], -pivot[1], -pivot[2]}))

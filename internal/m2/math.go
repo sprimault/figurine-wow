@@ -3,6 +3,8 @@
 
 package m2
 
+import "github.com/sprimault/figurine-wow/internal/chunk"
+
 // Vec3 est un point ou un vecteur du repère du jeu.
 type Vec3 [3]float64
 
@@ -67,3 +69,7 @@ func rotation(q [4]float64) Mat {
 		{s * (x*z - y*w), s * (y*z + x*w), 1 - s*(x*x+y*y), 0},
 	}
 }
+
+// vec3 lit trois flottants d'un bloc. La fonction est ici et non dans
+// internal/chunk, qui ignore la géométrie.
+func vec3(r *chunk.Reader, o int) Vec3 { return Vec3{r.F32(o), r.F32(o + 4), r.F32(o + 8)} }
