@@ -13,6 +13,8 @@ import (
 	"image"
 	"image/draw"
 	"math"
+	"runtime"
+	"sync"
 )
 
 // Mesh est un maillage à sommets partagés. Les champs sont ceux de stl.Mesh,
@@ -76,6 +78,22 @@ func Plate(m Mesh, from View, size int) *image.Gray {
 
 // frame dessine une vue à la résolution de travail, avant réduction.
 func frame(m Mesh, v View, n int) *image.Gray {
+	return frameBands(m, v, n, runtime.NumCPU())
+}
+
+// frameBands dessine la vue en se partageant l'image en bandes de lignes, une
+// par goroutine.
+//
+// Chaque bande n'écrit que dans les lignes qui lui reviennent : ni verrou, ni
+// tampon à fusionner. Toutes relisent en revanche la liste entière des
+// triangles, et c'est le bon compromis — un maillage de figurine en compte
+// bien plus que l'image n'a de pixels, si bien qu'un triangle couvre une ligne
+// ou deux. Le refuser coûte deux comparaisons ; le dessiner coûte une racine
+// carrée et un parcours.
+//
+// Le nombre de bandes est un paramètre pour que les tests puissent confronter
+// le découpage au rendu d'un seul tenant.
+func frameBands(m Mesh, v View, n, bands int) *image.Gray {
 	img := image.NewGray(image.Rect(0, 0, n, n))
 	for i := range img.Pix {
 		img.Pix[i] = background
@@ -89,23 +107,39 @@ func frame(m Mesh, v View, n int) *image.Gray {
 	for i := range depth {
 		depth[i] = math.MaxFloat32
 	}
-	for _, t := range m.Triangles {
-		raster(img, depth, pts[t[0]], pts[t[1]], pts[t[2]])
+
+	bands = min(max(bands, 1), n)
+	var wg sync.WaitGroup
+	for b := range bands {
+		top, bottom := b*n/bands, (b+1)*n/bands
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for _, t := range m.Triangles {
+				raster(img, depth, pts[t[0]], pts[t[1]], pts[t[2]], top, bottom)
+			}
+		}()
 	}
+	wg.Wait()
 	return img
 }
 
-// raster remplit un triangle, en ne gardant d'un pixel que le plus proche de
-// l'œil.
-func raster(img *image.Gray, depth []float32, a, b, c [3]float32) {
+// raster remplit la part d'un triangle qui tombe entre les lignes top et
+// bottom, en ne gardant d'un pixel que le plus proche de l'œil.
+func raster(img *image.Gray, depth []float32, a, b, c [3]float32, top, bottom int) {
+	// Le rejet d'une bande vient en premier : c'est le cas courant, et tout ce
+	// qui suit coûte plus cher que deux comparaisons.
+	y0, y1 := span(min(a[1], b[1], c[1]), max(a[1], b[1], c[1]), top, bottom)
+	if y0 >= y1 {
+		return
+	}
 	area := (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])
 	if area == 0 {
 		return
 	}
 	g := shade(a, b, c)
 	n := img.Stride
-	x0, x1 := span(min(a[0], b[0], c[0]), max(a[0], b[0], c[0]), n)
-	y0, y1 := span(min(a[1], b[1], c[1]), max(a[1], b[1], c[1]), n)
+	x0, x1 := span(min(a[0], b[0], c[0]), max(a[0], b[0], c[0]), 0, n)
 
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
@@ -125,10 +159,10 @@ func raster(img *image.Gray, depth []float32, a, b, c [3]float32) {
 	}
 }
 
-// span rend les bornes entières d'un intervalle de pixels, ramenées dans
-// l'image.
-func span(lo, hi float32, n int) (int, int) {
-	return max(int(math.Floor(float64(lo))), 0), min(int(math.Ceil(float64(hi)))+1, n)
+// span rend les bornes entières d'un intervalle de pixels, ramenées entre from
+// et to.
+func span(lo, hi float32, from, to int) (int, int) {
+	return max(int(math.Floor(float64(lo))), from), min(int(math.Ceil(float64(hi)))+1, to)
 }
 
 // shade donne le gris d'une face, de l'ambiance à la pleine lumière.
