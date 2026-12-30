@@ -57,6 +57,10 @@ character sheet (`.json`) and the mesh (`.stl`). The sheet can be edited by hand
 and reused without calling the API again, with
 `-depuis characters/character.json`.
 
+`-apercu` adds a third one: a PNG sheet of four views — front, both profiles,
+back — to judge the figure without opening a slicer. It shows geometry alone, no
+colour and no texture.
+
 The client is only needed to read the character: `-depuis` replays the whole
 chain without it and without network. It is tied to no game account, and gives
 access to any character the API publishes — not only your own.
@@ -72,6 +76,7 @@ access to any character the API publishes — not only your own.
 | `-sans-casque` | | drop the helmet, and give the skull back what it hid |
 | `-sans-cape` | | drop the cloak |
 | `-sans-familier` | | leave out the hunter's pet |
+| `-apercu` | | also write a PNG of four views next to the mesh |
 | `-installation` | `auto` | World of Warcraft folder; `""` to do without it |
 | `-sortie` | `characters/` | STL file to write |
 | `-depuis` | | reuse a saved character sheet |

@@ -43,7 +43,7 @@ type config struct {
 	game, region, install, from, out string
 	height, thickness, voxel         float64
 	noWeapons, noHelmet, noCloak     bool
-	noPet                            bool
+	noPet, preview                   bool
 	name                             string
 }
 
@@ -71,6 +71,7 @@ func start() int {
 	flag.BoolVar(&c.noHelmet, "sans-casque", false, "retirer le casque, comme le joueur qui le masque en jeu ; s'inscrit dans la fiche")
 	flag.BoolVar(&c.noCloak, "sans-cape", false, "retirer la cape, comme le joueur qui la masque en jeu ; s'inscrit dans la fiche")
 	flag.BoolVar(&c.noPet, "sans-familier", false, "ne pas poser le familier du chasseur à côté du personnage")
+	flag.BoolVar(&c.preview, "apercu", false, "écrire aussi un PNG de quatre vues à côté du maillage")
 	flag.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
 		flag.PrintDefaults()
@@ -193,6 +194,13 @@ func export(fig *figurine.Figure, c config) error {
 	logf("%s : %.0f × %.0f × %.0f mm, %d triangles", c.out, size[0], size[1], size[2], len(mesh.Triangles))
 	if n := mesh.Parts(); n > 1 {
 		logf("%d morceaux ne se touchent pas (épaulières flottantes, le plus souvent) : prévoir des supports", n)
+	}
+	if c.preview {
+		png := previewPath(c.out)
+		if err := writePreview(png, mesh); err != nil {
+			return fmt.Errorf("aperçu : %w", err)
+		}
+		logf("aperçu : %s", png)
 	}
 	return nil
 }
