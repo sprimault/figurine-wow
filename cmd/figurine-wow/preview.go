@@ -34,15 +34,9 @@ func previewPath(out string) string {
 }
 
 // writePreview écrit la planche : à gauche le modèle assemblé, à droite le
-// solide qu'on imprime, sur quatre lignes d'angles.
-//
-// Les deux se lisent ligne par ligne — ce que l'impression coûte en détail se
-// voit alors d'un coup d'œil. Le modèle reçoit le déplacement que Drop a
-// appliqué au solide, sans quoi les deux colonnes ne montreraient pas le même
-// objet au même endroit.
-func writePreview(path string, soup [][3]stl.Point, shift [3]float32, mesh *stl.Mesh) error {
-	model := fromSoup(soup, shift)
-	solid := render.Mesh{Points: mesh.Points, Triangles: mesh.Triangles}
+// solide qu'on imprime, sur quatre lignes d'angles. Ce que l'impression coûte
+// en détail se lit alors ligne par ligne.
+func writePreview(path string, model, solid render.Mesh) error {
 	plate := render.Compare(model, solid, render.View{Yaw: modelFront}, previewSize)
 	// #nosec G304 -- le chemin suit celui du maillage, que l'option -sortie fixe.
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)

@@ -62,6 +62,11 @@ solid that gets printed side by side, from four angles — front, both profiles,
 back. What printing costs in detail reads off it without opening a slicer. It
 shows geometry alone, no colour and no texture.
 
+`-page` shows those same two sides, but as something you handle: the tool opens
+a server on a local address, prints its URL and waits for `Ctrl+C`. The page
+rotates, zooms and pans both at once, at the same angle. It listens on
+`127.0.0.1` only.
+
 The client is only needed to read the character: `-depuis` replays the whole
 chain without it and without network. It is tied to no game account, and gives
 access to any character the API publishes — not only your own.
@@ -78,6 +83,7 @@ access to any character the API publishes — not only your own.
 | `-sans-cape` | | drop the cloak |
 | `-sans-familier` | | leave out the hunter's pet |
 | `-apercu` | | also write a PNG comparing the model and the solid |
+| `-page` | | open a local page where both turn together |
 | `-installation` | `auto` | World of Warcraft folder; `""` to do without it |
 | `-sortie` | `characters/` | STL file to write |
 | `-depuis` | | reuse a saved character sheet |

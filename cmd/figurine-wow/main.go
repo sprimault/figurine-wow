@@ -20,7 +20,9 @@ import (
 	"github.com/sprimault/figurine-wow/internal/casc"
 	"github.com/sprimault/figurine-wow/internal/figurine"
 	"github.com/sprimault/figurine-wow/internal/gamedata"
+	"github.com/sprimault/figurine-wow/internal/render"
 	"github.com/sprimault/figurine-wow/internal/stl"
+	"github.com/sprimault/figurine-wow/internal/viewer"
 )
 
 // usage ouvre l'aide ; les drapeaux suivent, écrits par le paquet flag.
@@ -43,7 +45,7 @@ type config struct {
 	game, region, install, from, out string
 	height, thickness, voxel         float64
 	noWeapons, noHelmet, noCloak     bool
-	noPet, preview                   bool
+	noPet, preview, serve            bool
 	name                             string
 }
 
@@ -72,6 +74,7 @@ func start() int {
 	flag.BoolVar(&c.noCloak, "sans-cape", false, "retirer la cape, comme le joueur qui la masque en jeu ; s'inscrit dans la fiche")
 	flag.BoolVar(&c.noPet, "sans-familier", false, "ne pas poser le familier du chasseur à côté du personnage")
 	flag.BoolVar(&c.preview, "apercu", false, "écrire aussi un PNG comparant le modèle et le solide, à côté du maillage")
+	flag.BoolVar(&c.serve, "page", false, "ouvrir une page locale où les deux tournent ensemble, et attendre")
 	flag.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
 		flag.PrintDefaults()
@@ -159,11 +162,12 @@ func run(ctx context.Context, c config) error {
 		return err
 	}
 	logf("%d triangles assemblés, fermeture du maillage…", len(fig.Triangles))
-	return export(fig, c)
+	return export(ctx, fig, ch.Name, c)
 }
 
-// export met la figurine à l'échelle, la ferme et l'écrit.
-func export(fig *figurine.Figure, c config) error {
+// export met la figurine à l'échelle, la ferme et l'écrit, puis la montre si on
+// le demande.
+func export(ctx context.Context, fig *figurine.Figure, name string, c config) error {
 	scale := c.height / (fig.BodyMax - fig.BodyMin)
 	soup := make([][3]stl.Point, len(fig.Triangles))
 	for i, t := range fig.Triangles {
@@ -195,12 +199,23 @@ func export(fig *figurine.Figure, c config) error {
 	if n := mesh.Parts(); n > 1 {
 		logf("%d morceaux ne se touchent pas (épaulières flottantes, le plus souvent) : prévoir des supports", n)
 	}
+	if !c.preview && !c.serve {
+		return nil
+	}
+	// Les deux maillages servent à l'image comme à la page : le modèle reçoit
+	// le déplacement que Drop a appliqué au solide, pour qu'ils restent dans le
+	// même repère.
+	model := fromSoup(soup, shift)
+	solid := render.Mesh{Points: mesh.Points, Triangles: mesh.Triangles}
 	if c.preview {
 		png := previewPath(c.out)
-		if err := writePreview(png, soup, shift, mesh); err != nil {
+		if err := writePreview(png, model, solid); err != nil {
 			return fmt.Errorf("aperçu : %w", err)
 		}
 		logf("aperçu : %s", png)
+	}
+	if c.serve {
+		return serve(ctx, viewer.Figure{Name: name, Model: model, Solid: solid, Size: size})
 	}
 	return nil
 }

@@ -59,6 +59,9 @@ reste en français : il n'est jamais publié.
   assemblé, à droite le solide qu'on imprime, sous quatre angles — la face, les
   deux profils et le dos. Ce que l'impression coûte en détail se lit ligne par
   ligne. Juger une figurine demandait jusqu'ici de l'ouvrir dans un trancheur.
+- `-page` ouvre une page locale où les deux tournent ensemble : rotation, zoom
+  et déplacement, au même angle des deux côtés. L'écoute est sur 127.0.0.1
+  seulement, sur un port choisi par le système, et dure jusqu'à Ctrl+C.
 
 ### Modifié
 
@@ -121,6 +124,9 @@ reste en français : il n'est jamais publié.
   left, the solid that gets printed on the right, from four angles — front, both
   profiles and back. What printing costs in detail reads row by row. Judging a
   figure used to mean opening it in a slicer.
+- `-page` opens a local page where both sides turn together: rotate, zoom and
+  pan, at the same angle on each side. It listens on 127.0.0.1 only, on a port
+  the system picks, and waits for Ctrl+C.
 
 ### Changed
 
