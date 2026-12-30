@@ -50,6 +50,18 @@ func (m Mat) Apply(v Vec3) Vec3 {
 	return r
 }
 
+// Rotate transforme une direction : la translation ne s'y applique pas. Les
+// matrices d'une pose sont des rotations suivies de translations, sans mise à
+// l'échelle ni cisaillement, donc écarter la quatrième colonne suffit — pas
+// besoin de l'inverse transposée qu'exigerait une matrice quelconque.
+func (m Mat) Rotate(v Vec3) Vec3 {
+	var r Vec3
+	for i := range 3 {
+		r[i] = m[i][0]*v[0] + m[i][1]*v[1] + m[i][2]*v[2]
+	}
+	return r
+}
+
 // Translation déplace de v.
 func Translation(v Vec3) Mat {
 	return Mat{{1, 0, 0, v[0]}, {0, 1, 0, v[1]}, {0, 0, 1, v[2]}}

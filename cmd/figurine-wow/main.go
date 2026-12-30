@@ -169,11 +169,14 @@ func run(ctx context.Context, c config) error {
 // le demande.
 func export(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, name string, c config) error {
 	scale := c.height / (fig.BodyMax - fig.BodyMin)
-	soup := make([][3]stl.Point, 0, fig.Count())
+	soup := make([]stl.Facet, 0, fig.Count())
 	for t := range fig.All() {
-		var face [3]stl.Point
-		for k, v := range t.Points {
-			face[k] = stl.Point(v.Scale(scale))
+		var face stl.Facet
+		for k := range 3 {
+			// La mise à l'échelle est uniforme : elle déplace les
+			// sommets sans tourner les normales.
+			face.Points[k] = stl.Point(t.Points[k].Scale(scale))
+			face.Normals[k] = stl.Point(t.Normals[k])
 		}
 		soup = append(soup, face)
 	}

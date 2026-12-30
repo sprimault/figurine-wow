@@ -63,6 +63,12 @@ func body(m testModel) []byte {
 		p := i * vertexSize
 		f32(vertices[p:], float64(i)) // une position qui dit son indice
 		vertices[p+12] = 255          // un os porte le sommet en entier
+		// Une normale hors de l'intervalle d'une vraie, qui est unitaire :
+		// lue au mauvais décalage, elle se confondrait avec la position ou
+		// les coordonnées de texture sans que rien ne le signale.
+		for k := range 3 {
+			f32(vertices[p+20+4*k:], float64(100*(k+1)+i))
+		}
 		f32(vertices[p+32:], uv[0])
 		f32(vertices[p+36:], uv[1])
 	}
@@ -192,6 +198,25 @@ func TestReadsTextureCoordinates(t *testing.T) {
 	for i, v := range m.Vertices {
 		if want := dressed().vertices[i]; v.UV != want {
 			t.Errorf("sommet %d : UV = %v, attendu %v", i, v.UV, want)
+		}
+	}
+}
+
+// TestReadsVertexNormals vérifie que la normale se lit à sa place, entre les
+// os et les coordonnées de texture. C'est elle qui donne sa rondeur à la
+// figurine : prise au mauvais décalage, elle rendrait la position ou les
+// coordonnées, et la courbure suivrait n'importe quoi sans qu'une lecture
+// échoue nulle part.
+func TestReadsVertexNormals(t *testing.T) {
+	raw, load := build(dressed())
+	m, err := parse(raw, load)
+	if err != nil {
+		t.Fatalf("parse : %v", err)
+	}
+	for i, v := range m.Vertices {
+		want := Vec3{float64(100 + i), float64(200 + i), float64(300 + i)}
+		if v.Normal != want {
+			t.Errorf("sommet %d : normale %v, attendu %v", i, v.Normal, want)
 		}
 	}
 }

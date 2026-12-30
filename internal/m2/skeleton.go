@@ -384,13 +384,20 @@ func (s *Skeleton) Borrow(body *Skeleton, pose []Mat) []Mat {
 	return out
 }
 
-// Skin applique une pose aux sommets. Un sommet qu'aucune matrice n'entraîne
-// échoue : le laisser en pose de référence le détacherait du reste du modèle,
-// et une figurine disloquée se découvre à la sortie du bac.
-func (m *Model) Skin(pose []Mat) ([]Vec3, error) {
-	out := make([]Vec3, len(m.Vertices))
+// Skin applique une pose aux sommets et rend, pour chacun, sa position et la
+// direction de la surface. Un sommet qu'aucune matrice n'entraîne échoue :
+// le laisser en pose de référence le détacherait du reste du modèle, et une
+// figurine disloquée se découvre à la sortie du bac.
+//
+// La normale suit les mêmes os que la position, mais sans leur translation.
+// Une moyenne de directions n'est plus unitaire, d'où la renormalisation ;
+// un sommet dont les os s'opposent exactement n'en a plus, et reçoit celle de
+// la pose de référence faute de mieux.
+func (m *Model) Skin(pose []Mat) (points, normals []Vec3, err error) {
+	points = make([]Vec3, len(m.Vertices))
+	normals = make([]Vec3, len(m.Vertices))
 	for i, v := range m.Vertices {
-		var sum Vec3
+		var sum, dir Vec3
 		total := 0.0
 		for k, w := range v.Weights {
 			if w == 0 {
@@ -398,16 +405,22 @@ func (m *Model) Skin(pose []Mat) ([]Vec3, error) {
 			}
 			b := int(v.Bones[k])
 			if b >= len(pose) {
-				return nil, fmt.Errorf("sommet %d : os %d au-delà des %d de la pose", i, b, len(pose))
+				return nil, nil, fmt.Errorf("sommet %d : os %d au-delà des %d de la pose", i, b, len(pose))
 			}
 			f := float64(w)
 			sum = sum.Add(pose[b].Apply(v.Pos).Scale(f))
+			dir = dir.Add(pose[b].Rotate(v.Normal).Scale(f))
 			total += f
 		}
 		if total == 0 {
-			return nil, fmt.Errorf("sommet %d : tous ses poids sont nuls", i)
+			return nil, nil, fmt.Errorf("sommet %d : tous ses poids sont nuls", i)
 		}
-		out[i] = sum.Scale(1 / total)
+		points[i] = sum.Scale(1 / total)
+		if n := math.Sqrt(dir.Dot(dir)); n > 1e-9 {
+			normals[i] = dir.Scale(1 / n)
+		} else {
+			normals[i] = v.Normal
+		}
 	}
-	return out, nil
+	return points, normals, nil
 }

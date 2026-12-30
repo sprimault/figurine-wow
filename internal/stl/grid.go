@@ -42,8 +42,8 @@ type grid struct {
 }
 
 // newGrid échantillonne la surface puis sépare matière et vide.
-func newGrid(triangles [][3]Point, p Params) (*grid, error) {
-	if len(triangles) == 0 {
+func newGrid(facets []Facet, p Params) (*grid, error) {
+	if len(facets) == 0 {
 		return nil, errors.New("aucune surface à imprimer")
 	}
 	if p.Voxel <= 0 || p.Thickness < 2*p.Voxel {
@@ -51,15 +51,20 @@ func newGrid(triangles [][3]Point, p Params) (*grid, error) {
 	}
 	lo := Point{math.Inf(1), math.Inf(1), math.Inf(1)}
 	hi := Point{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for _, t := range triangles {
-		for _, v := range t {
+	patches := make([]patch, len(facets))
+	for i, f := range facets {
+		for _, v := range [6]Point{f.Points[0], f.Points[1], f.Points[2], f.Normals[0], f.Normals[1], f.Normals[2]} {
 			for k := range 3 {
 				if math.IsNaN(v[k]) || math.IsInf(v[k], 0) {
 					return nil, errors.New("coordonnée invalide dans le modèle")
 				}
-				lo[k], hi[k] = math.Min(lo[k], v[k]), math.Max(hi[k], v[k])
 			}
 		}
+		patches[i] = curve(f)
+		// La boîte se prend sur les carreaux et non sur les sommets : un
+		// carreau bombé déborde de ses trois coins, et une grille trop
+		// juste tronquerait le renflement au lieu de l'échantillonner.
+		patches[i].bounds(&lo, &hi)
 	}
 	g := &grid{voxel: p.Voxel, half: p.Thickness / 2, band: p.Thickness/2 + 2*p.Voxel}
 	total := 1.0
@@ -77,8 +82,16 @@ func newGrid(triangles [][3]Point, p Params) (*grid, error) {
 		g.dist[i] = outside
 	}
 	g.empty = make([]uint64, (cells+63)/64)
-	for _, t := range triangles {
-		g.stamp(t)
+	// Les sous-facettes ne sont jamais rassemblées : chaque carreau produit
+	// les siennes, les reporte, et elles sont oubliées. Un modèle courbé fin
+	// en compte des millions, que la mémoire de travail n'a pas à porter.
+	//
+	// La tolérance est le quart d'une cellule : en deçà, l'écart se perd
+	// dans la quantification de la grille, et diviser plus fin coûte du
+	// temps sans changer le maillage qui en sort.
+	for i := range patches {
+		q := &patches[i]
+		q.each(q.steps(p.Voxel/4), g.stamp)
 	}
 	g.flood()
 	g.separate()

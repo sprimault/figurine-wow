@@ -119,7 +119,9 @@ annonce à chaque pièce concernée.
 ## Limites
 
 - Seule la géométrie est reprise. Un détail peint dans la texture, ou découpé par
-  sa transparence, n'apparaît pas en relief.
+  sa transparence, n'apparaît pas en relief. Les facettes, elles, sont courbées
+  d'après les normales du modèle avant l'impression : un personnage du jeu tient
+  en treize mille triangles et sortirait sinon taillé au couteau.
 - Les surfaces sont gonflées d'une demi-épaisseur, soit 0,4 mm par défaut : c'est
   ce qui donne du corps aux capes et aux cheveux.
 - Quand l'édition du jeu ne publie pas l'apparence détaillée, le visage et la

@@ -21,7 +21,11 @@ import (
 // environ. UV situe chaque sommet sur l'image de sa surface.
 type Triangle struct {
 	Points [3]m2.Vec3
-	UV     [3][2]float64
+	// Normals donne la direction de la surface à chaque sommet. Deux
+	// facettes voisines se partagent ces directions, ce qui décrit la
+	// surface courbe que le modèle n'a pas les moyens de représenter.
+	Normals [3]m2.Vec3
+	UV      [3][2]float64
 }
 
 // Surface est un morceau de figurine qui partage une même image.
@@ -238,13 +242,13 @@ func (a *assembler) addBody() error {
 	case err != nil:
 		return err
 	}
-	points, err := body.Skin(pose)
+	points, normals, err := body.Skin(pose)
 	if err != nil {
 		return fmt.Errorf("corps %d : %w", a.bodyFile, err)
 	}
 	a.body, a.pose = body, pose
 	f := a.figure
-	f.add(body, points, a.visible(), nil)
+	f.add(body, points, normals, a.visible(), nil)
 	if f.Count() == 0 {
 		return fmt.Errorf("le modèle de corps %d n'a aucune surface visible", a.bodyFile)
 	}
@@ -375,10 +379,12 @@ func (a *assembler) addAttached(file, attachment int, skin supplier) error {
 		}
 		place := a.pose[at.Bone].Mul(m2.Translation(at.Pos))
 		points := make([]m2.Vec3, len(m.Vertices))
+		normals := make([]m2.Vec3, len(m.Vertices))
 		for i, v := range m.Vertices {
 			points[i] = place.Apply(v.Pos)
+			normals[i] = place.Rotate(v.Normal)
 		}
-		a.figure.add(m, points, func(int) bool { return true }, skin)
+		a.figure.add(m, points, normals, func(int) bool { return true }, skin)
 		return nil
 	}
 	return fmt.Errorf("point d'attache %d absent du corps", attachment)
@@ -405,12 +411,12 @@ func (a *assembler) addWorn(file int, visible func(int) bool, skin supplier) err
 	if err != nil {
 		return err
 	}
-	points, err := m.Skin(m.Skeleton.Borrow(a.body.Skeleton, a.pose))
+	points, normals, err := m.Skin(m.Skeleton.Borrow(a.body.Skeleton, a.pose))
 	if err != nil {
 		return fmt.Errorf("modèle %d : %w", file, err)
 	}
 	before := a.figure.Count()
-	a.figure.add(m, points, visible, skin)
+	a.figure.add(m, points, normals, visible, skin)
 	if a.figure.Count() == before {
 		return fmt.Errorf("aucune section du modèle %d ne correspond", file)
 	}
@@ -429,7 +435,7 @@ type supplier func(kind int) int
 // add retient les sections visibles d'un modèle, halos exclus. Chaque section
 // retenue devient une surface, avec son image quand elle est connue : celle que
 // le modèle désigne, ou celle que l'appelant fournit pour sa nature.
-func (f *Figure) add(m *m2.Model, points []m2.Vec3, visible func(int) bool, supply supplier) {
+func (f *Figure) add(m *m2.Model, points, normals []m2.Vec3, visible func(int) bool, supply supplier) {
 	for _, s := range m.Sections {
 		if s.Glow || !visible(s.Geoset) {
 			continue
@@ -444,6 +450,7 @@ func (f *Figure) add(m *m2.Model, points []m2.Vec3, visible func(int) bool, supp
 		for i, t := range s.Triangles {
 			for c, v := range t {
 				surface.Triangles[i].Points[c] = points[v]
+				surface.Triangles[i].Normals[c] = normals[v]
 				surface.Triangles[i].UV[c] = m.Vertices[v].UV
 			}
 		}

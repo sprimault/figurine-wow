@@ -116,7 +116,9 @@ every piece concerned.
 ## Limits
 
 - Geometry only. A detail painted in a texture, or cut out by its transparency,
-  does not show in relief.
+  does not show in relief. The facets themselves are curved from the model's
+  normals before printing: a game character holds thirteen thousand triangles
+  and would otherwise come out carved with a knife.
 - Surfaces are inflated by half the wall thickness, 0.4 mm by default: this is
   what gives capes and hair a body.
 - When a game edition does not publish detailed appearance, face and hair are the
