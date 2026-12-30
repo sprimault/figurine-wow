@@ -161,19 +161,21 @@ func run(ctx context.Context, c config) error {
 	if err != nil {
 		return err
 	}
-	logf("%d triangles assemblés, fermeture du maillage…", len(fig.Triangles))
-	return export(ctx, fig, ch.Name, c)
+	logf("%d triangles assemblés, fermeture du maillage…", fig.Count())
+	return export(ctx, src, fig, ch.Name, c)
 }
 
 // export met la figurine à l'échelle, la ferme et l'écrit, puis la montre si on
 // le demande.
-func export(ctx context.Context, fig *figurine.Figure, name string, c config) error {
+func export(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, name string, c config) error {
 	scale := c.height / (fig.BodyMax - fig.BodyMin)
-	soup := make([][3]stl.Point, len(fig.Triangles))
-	for i, t := range fig.Triangles {
-		for k, v := range t {
-			soup[i][k] = stl.Point(v.Scale(scale))
+	soup := make([][3]stl.Point, 0, fig.Count())
+	for t := range fig.All() {
+		var face [3]stl.Point
+		for k, v := range t.Points {
+			face[k] = stl.Point(v.Scale(scale))
 		}
+		soup = append(soup, face)
 	}
 	mesh, err := stl.Solidify(soup, stl.Params{Voxel: c.voxel, Thickness: c.thickness})
 	if err != nil {
@@ -202,20 +204,21 @@ func export(ctx context.Context, fig *figurine.Figure, name string, c config) er
 	if !c.preview && !c.serve {
 		return nil
 	}
-	// Les deux maillages servent à l'image comme à la page : le modèle reçoit
-	// le déplacement que Drop a appliqué au solide, pour qu'ils restent dans le
+	// Les deux côtés servent à l'image comme à la page : le modèle reçoit le
+	// déplacement que Drop a appliqué au solide, pour qu'ils restent dans le
 	// même repère.
-	model := fromSoup(soup, shift)
+	model, images := surfaces(ctx, src, fig, scale, shift)
 	solid := render.Mesh{Points: mesh.Points, Triangles: mesh.Triangles}
+	reportTextures(fig, model, images)
 	if c.preview {
 		png := previewPath(c.out)
-		if err := writePreview(png, model, solid); err != nil {
+		if err := writePreview(png, merge(model), solid); err != nil {
 			return fmt.Errorf("aperçu : %w", err)
 		}
 		logf("aperçu : %s", png)
 	}
 	if c.serve {
-		return serve(ctx, viewer.Figure{Name: name, Model: model, Solid: solid, Size: size})
+		return serve(ctx, viewer.Figure{Name: name, Model: model, Solid: solid, Images: images, Size: size})
 	}
 	return nil
 }

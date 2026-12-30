@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
+	"strconv"
 
 	"github.com/sprimault/figurine-wow/internal/render"
 )
@@ -29,15 +30,40 @@ import (
 //go:embed page.html
 var page []byte
 
-// Figure est ce que la page montre : les deux maillages, et de quoi les cadrer.
+// Surface est un morceau du modèle qui partage une même image, donc que la
+// page dessine d'un seul tenant.
+type Surface struct {
+	Mesh render.Mesh
+	// UV situe chaque sommet de Mesh.Points sur l'image.
+	UV [][2]float32
+	// Image est le rang dans Figure.Images, ou -1 quand la surface n'en a
+	// pas : elle sort alors en gris, comme le solide.
+	Image int
+}
+
+// Figure est ce que la page montre : les deux côtés, et de quoi les cadrer.
 type Figure struct {
 	// Name paraît dans le titre de la page ; il ne sert à rien d'autre.
 	Name string
-	// Model est le maillage assemblé, aux surfaces ouvertes ; Solid celui que
-	// la grille a fermé. Les deux sont dans le même repère.
-	Model, Solid render.Mesh
+	// Model est le modèle assemblé, découpé en surfaces ; Solid le maillage
+	// que la grille a fermé, d'un seul bloc et sans image. Les deux sont dans
+	// le même repère.
+	Model []Surface
+	Solid render.Mesh
+	// Images porte les textures en PNG. Plusieurs surfaces partagent souvent
+	// la même, d'où le partage par rang plutôt qu'une image par surface.
+	Images [][]byte
 	// Size est l'encombrement du solide en millimètres.
 	Size [3]float32
+}
+
+// meshes rend les maillages du modèle, pour les cadrer avec le solide.
+func (f Figure) meshes() []render.Mesh {
+	out := make([]render.Mesh, 0, len(f.Model)+1)
+	for _, s := range f.Model {
+		out = append(out, s.Mesh)
+	}
+	return append(out, f.Solid)
 }
 
 // Handler rend le serveur de la figurine : la page, puis la géométrie qu'elle
@@ -53,22 +79,30 @@ func Handler(fig Figure) http.Handler {
 		_ = json.NewEncoder(w).Encode(describe(fig))
 	})
 	mux.HandleFunc("GET /geometrie", func(w http.ResponseWriter, r *http.Request) {
-		var m render.Mesh
-		switch r.URL.Query().Get("cote") {
-		case "modele":
-			m = fig.Model
-		case "solide":
-			m = fig.Solid
-		default:
+		side := r.URL.Query().Get("cote")
+		if side != "modele" && side != "solide" {
 			http.Error(w, "côté inconnu : attendu modele ou solide", http.StatusBadRequest)
 			return
 		}
+		surfaces := fig.Model
+		if side == "solide" {
+			// Le solide sort de la grille : il n'a ni image ni coordonnées,
+			// et une seule surface suffit à le décrire.
+			surfaces = []Surface{{Mesh: fig.Solid, Image: -1}}
+		}
 		w.Header().Set("Content-Type", "application/octet-stream")
-		if err := writeMesh(w, m); err != nil {
-			// L'en-tête est parti : il ne reste qu'à fermer court, et le
-			// navigateur verra une réponse tronquée.
+		// Une erreur ici veut dire que l'en-tête est déjà parti : il ne reste
+		// qu'à fermer court, et le navigateur verra une réponse tronquée.
+		_ = writeModel(w, surfaces)
+	})
+	mux.HandleFunc("GET /image/{rang}", func(w http.ResponseWriter, r *http.Request) {
+		n, err := strconv.Atoi(r.PathValue("rang"))
+		if err != nil || n < 0 || n >= len(fig.Images) {
+			http.Error(w, "image inconnue", http.StatusNotFound)
 			return
 		}
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(fig.Images[n])
 	})
 	return mux
 }
@@ -89,34 +123,82 @@ type state struct {
 // planche : une caméra par côté les mettrait à des échelles différentes, et la
 // comparaison porterait sur autre chose que ce qu'elle annonce.
 func describe(fig Figure) state {
-	f := render.Fit(fig.Model, fig.Solid)
+	f := render.Fit(fig.meshes()...)
+	model := 0
+	for _, s := range fig.Model {
+		model += len(s.Mesh.Triangles)
+	}
 	return state{
 		Nom:       fig.Name,
 		Dimension: fig.Size,
 		Centre:    f.Center,
 		Rayon:     f.Radius,
-		Triangles: [2]int{len(fig.Model.Triangles), len(fig.Solid.Triangles)},
+		Triangles: [2]int{model, len(fig.Solid.Triangles)},
 	}
 }
 
-// writeMesh écrit le maillage : deux compteurs, les sommets, puis les indices.
+// noImage marque une surface sans texture, dans le tampon envoyé à la page.
+// Le rang y est un entier non signé, d'où cette valeur plutôt que -1.
+const noImage = 0xFFFFFFFF
+
+// count rend une longueur ou un rang sur quatre octets. Tous les nombres du
+// tampon passent par ici, faute de quoi la même justification se réécrirait à
+// chaque ligne.
+func count(n int) uint32 {
+	// #nosec G115 -- une longueur de tranche est positive, et aucun modèle
+	// n'approche les quatre milliards de sommets.
+	return uint32(n)
+}
+
+// writeModel écrit les surfaces en un seul tampon : un compteur, puis trois
+// nombres par surface — sommets, triangles, rang de l'image —, puis les données
+// de chacune dans le même ordre.
+//
+// Un seul envoi plutôt qu'une requête par surface : un corps habillé en compte
+// quelques dizaines, et la page n'a rien à afficher tant qu'il lui en manque
+// une. Les images, elles, restent à part, parce que le navigateur sait les
+// décoder et les garder.
 //
 // Tout est en petit-boutien, ce qui permet à la page de poser un Float32Array
-// sur le tampon reçu sans le relire valeur par valeur. Les deux compteurs font
-// huit octets, donc sommets et indices tombent sur des multiples de quatre, que
+// sur le tampon reçu sans le relire valeur par valeur. L'en-tête compte quatre
+// octets par nombre, donc tout ce qui suit tombe sur un multiple de quatre, que
 // ces vues exigent.
-func writeMesh(w http.ResponseWriter, m render.Mesh) error {
-	buf := make([]byte, 0, 8+12*len(m.Points)+12*len(m.Triangles))
-	buf = binary.LittleEndian.AppendUint32(buf, uint32(len(m.Points)))    // #nosec G115 -- un maillage tient sous 2^32 sommets.
-	buf = binary.LittleEndian.AppendUint32(buf, uint32(len(m.Triangles))) // #nosec G115 -- idem pour les triangles.
-	for _, p := range m.Points {
-		for _, v := range p {
-			buf = binary.LittleEndian.AppendUint32(buf, math.Float32bits(v))
-		}
+func writeModel(w http.ResponseWriter, surfaces []Surface) error {
+	size := 4 + 12*len(surfaces)
+	for _, s := range surfaces {
+		size += 20*len(s.Mesh.Points) + 12*len(s.Mesh.Triangles)
 	}
-	for _, t := range m.Triangles {
-		for _, i := range t {
-			buf = binary.LittleEndian.AppendUint32(buf, uint32(i)) // #nosec G115 -- les indices sont positifs par construction.
+	buf := make([]byte, 0, size)
+
+	buf = binary.LittleEndian.AppendUint32(buf, count(len(surfaces)))
+	for _, s := range surfaces {
+		image := uint32(noImage)
+		if s.Image >= 0 {
+			image = count(s.Image)
+		}
+		buf = binary.LittleEndian.AppendUint32(buf, count(len(s.Mesh.Points)))
+		buf = binary.LittleEndian.AppendUint32(buf, count(len(s.Mesh.Triangles)))
+		buf = binary.LittleEndian.AppendUint32(buf, image)
+	}
+
+	for _, s := range surfaces {
+		for i, p := range s.Mesh.Points {
+			for _, v := range p {
+				buf = binary.LittleEndian.AppendUint32(buf, math.Float32bits(v))
+			}
+			// Une surface sans coordonnées en reçoit de nulles : la page lit
+			// toujours la même disposition, et le nuanceur ignore l'image.
+			var uv [2]float32
+			if i < len(s.UV) {
+				uv = s.UV[i]
+			}
+			buf = binary.LittleEndian.AppendUint32(buf, math.Float32bits(uv[0]))
+			buf = binary.LittleEndian.AppendUint32(buf, math.Float32bits(uv[1]))
+		}
+		for _, t := range s.Mesh.Triangles {
+			for _, i := range t {
+				buf = binary.LittleEndian.AppendUint32(buf, uint32(i)) // #nosec G115 -- indices positifs par construction.
+			}
 		}
 	}
 	_, err := w.Write(buf)

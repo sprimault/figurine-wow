@@ -67,6 +67,11 @@ a server on a local address, prints its URL and waits for `Ctrl+C`. The page
 rotates, zooms and pans both at once, at the same angle. It listens on
 `127.0.0.1` only.
 
+It shows the game's textures on equipment and on the pet. **The character's own
+skin stays white**: the game composes it from skin tone, face and one layer per
+worn piece, and that composition is not written. The log counts the painted
+surfaces and says, for the others, which image they are waiting for.
+
 The client is only needed to read the character: `-depuis` replays the whole
 chain without it and without network. It is tied to no game account, and gives
 access to any character the API publishes — not only your own.

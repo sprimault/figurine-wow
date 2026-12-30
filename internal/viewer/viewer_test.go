@@ -6,6 +6,7 @@ package viewer
 import (
 	"encoding/binary"
 	"encoding/json"
+	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -15,21 +16,42 @@ import (
 	"github.com/sprimault/figurine-wow/internal/render"
 )
 
-// figure monte une figurine d'essai : un petit modèle et un solide plus gros,
-// pour que les deux côtés se distinguent.
+// figure monte une figurine d'essai : deux surfaces, dont une seule peinte, et
+// un solide plus gros, pour que les deux côtés se distinguent.
 func figure() Figure {
 	return Figure{
 		Name: "Essai",
-		Model: render.Mesh{
-			Points:    [][3]float32{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}},
-			Triangles: [][3]int32{{0, 1, 2}},
-		},
+		Model: []Surface{{
+			Mesh: render.Mesh{
+				Points:    [][3]float32{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}},
+				Triangles: [][3]int32{{0, 1, 2}},
+			},
+			UV:    [][2]float32{{0, 0}, {1, 0}, {0, 1}},
+			Image: 0,
+		}, {
+			Mesh: render.Mesh{
+				Points:    [][3]float32{{0, 0, 1}, {1, 0, 1}, {0, 1, 1}, {1, 1, 1}},
+				Triangles: [][3]int32{{0, 1, 2}, {1, 2, 3}},
+			},
+			Image: -1,
+		}},
 		Solid: render.Mesh{
 			Points:    [][3]float32{{0, 0, 0}, {4, 0, 0}, {0, 4, 0}, {0, 0, 4}},
 			Triangles: [][3]int32{{0, 1, 2}, {0, 1, 3}, {0, 2, 3}, {1, 2, 3}},
 		},
-		Size: [3]float32{4, 4, 4},
+		Images: [][]byte{[]byte("un PNG d'essai")},
+		Size:   [3]float32{4, 4, 4},
 	}
+}
+
+// read vide le corps d'une réponse.
+func read(t *testing.T, res *http.Response) []byte {
+	t.Helper()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }
 
 // get interroge le serveur et rend la réponse.
@@ -72,8 +94,8 @@ func TestState(t *testing.T) {
 	if s.Nom != "Essai" {
 		t.Errorf("nom %q", s.Nom)
 	}
-	if s.Triangles != [2]int{1, 4} {
-		t.Errorf("triangles %v, attendu [1 4]", s.Triangles)
+	if s.Triangles != [2]int{3, 4} {
+		t.Errorf("triangles %v, attendu [3 4]", s.Triangles)
 	}
 	// Le cadrage du seul modèle tiendrait dans un rayon inférieur à 1 ; celui
 	// des deux doit contenir le solide, qui s'étend jusqu'à 4.
@@ -82,45 +104,102 @@ func TestState(t *testing.T) {
 	}
 }
 
-// TestGeometry relit la géométrie servie et confronte ce qu'elle annonce à ce
-// qu'elle porte.
-func TestGeometry(t *testing.T) {
-	fig := figure()
-	for _, c := range []struct {
-		side string
-		mesh render.Mesh
-	}{{"modele", fig.Model}, {"solide", fig.Solid}} {
-		res := get(t, "/geometrie?cote="+c.side)
-		if res.StatusCode != http.StatusOK {
-			t.Fatalf("%s : code %d", c.side, res.StatusCode)
-		}
-		raw := make([]byte, 1<<16)
-		n, _ := res.Body.Read(raw)
-		raw = raw[:n]
+// u32 lit un entier dans le tampon servi.
+func u32(raw []byte, at int) uint32 { return binary.LittleEndian.Uint32(raw[at:]) }
 
-		points := binary.LittleEndian.Uint32(raw)
-		tris := binary.LittleEndian.Uint32(raw[4:])
-		if int(points) != len(c.mesh.Points) || int(tris) != len(c.mesh.Triangles) {
-			t.Fatalf("%s : %d sommets et %d triangles annoncés", c.side, points, tris)
+// f32 lit un flottant dans le tampon servi.
+func f32(raw []byte, at int) float32 { return math.Float32frombits(u32(raw, at)) }
+
+// TestGeometry relit le modèle servi et confronte ce qu'il annonce à ce qu'il
+// porte : les deux surfaces, leurs sommets entrelacés avec leurs coordonnées,
+// et le rang d'image de chacune.
+func TestGeometry(t *testing.T) {
+	raw := read(t, get(t, "/geometrie?cote=modele"))
+	model := figure().Model
+	if n := u32(raw, 0); int(n) != len(model) {
+		t.Fatalf("%d surfaces annoncées, attendu %d", n, len(model))
+	}
+
+	o := 4 + 12*len(model)
+	for i, s := range model {
+		nb, nt := u32(raw, 4+12*i), u32(raw, 8+12*i)
+		if int(nb) != len(s.Mesh.Points) || int(nt) != len(s.Mesh.Triangles) {
+			t.Fatalf("surface %d : %d sommets et %d triangles annoncés", i, nb, nt)
 		}
-		if want := 8 + 12*int(points) + 12*int(tris); len(raw) != want {
-			t.Fatalf("%s : %d octets, attendu %d", c.side, len(raw), want)
+		want := uint32(noImage)
+		if s.Image >= 0 {
+			want = uint32(s.Image)
 		}
-		for i, p := range c.mesh.Points {
+		if got := u32(raw, 12+12*i); got != want {
+			t.Errorf("surface %d : image %d, attendu %d", i, got, want)
+		}
+
+		for j, p := range s.Mesh.Points {
 			for k, v := range p {
-				at := 8 + 12*i + 4*k
-				if got := math.Float32frombits(binary.LittleEndian.Uint32(raw[at:])); got != v {
-					t.Fatalf("%s : sommet %d axe %d vaut %v, attendu %v", c.side, i, k, got, v)
+				if got := f32(raw, o+20*j+4*k); got != v {
+					t.Fatalf("surface %d sommet %d axe %d = %v, attendu %v", i, j, k, got, v)
+				}
+			}
+			// Une surface sans coordonnées en reçoit de nulles, pour que la
+			// page lise toujours la même disposition.
+			var uv [2]float32
+			if j < len(s.UV) {
+				uv = s.UV[j]
+			}
+			for k, v := range uv {
+				if got := f32(raw, o+20*j+12+4*k); got != v {
+					t.Fatalf("surface %d sommet %d coordonnée %d = %v, attendu %v", i, j, k, got, v)
 				}
 			}
 		}
-		for i, tri := range c.mesh.Triangles {
+		at := o + 20*len(s.Mesh.Points)
+		for j, tri := range s.Mesh.Triangles {
 			for k, v := range tri {
-				at := 8 + 12*int(points) + 12*i + 4*k
-				if got := binary.LittleEndian.Uint32(raw[at:]); int32(got) != v {
-					t.Fatalf("%s : triangle %d indice %d vaut %d, attendu %d", c.side, i, k, got, v)
+				if got := u32(raw, at+12*j+4*k); int32(got) != v {
+					t.Fatalf("surface %d triangle %d indice %d = %d, attendu %d", i, j, k, got, v)
 				}
 			}
+		}
+		o = at + 12*len(s.Mesh.Triangles)
+	}
+	if o != len(raw) {
+		t.Errorf("%d octets servis, attendu %d", len(raw), o)
+	}
+}
+
+// TestSolidHasOneSurface vérifie que le solide passe par le même format que le
+// modèle, en une seule surface et sans image : la page n'a ainsi qu'une façon
+// de lire un côté.
+func TestSolidHasOneSurface(t *testing.T) {
+	raw := read(t, get(t, "/geometrie?cote=solide"))
+	if n := u32(raw, 0); n != 1 {
+		t.Fatalf("%d surfaces, attendu 1", n)
+	}
+	solid := figure().Solid
+	if nt := u32(raw, 8); int(nt) != len(solid.Triangles) {
+		t.Errorf("%d triangles, attendu %d", nt, len(solid.Triangles))
+	}
+	if got := u32(raw, 12); got != noImage {
+		t.Errorf("le solide annonce l'image %d", got)
+	}
+}
+
+// TestImage vérifie qu'une texture se sert telle quelle, et qu'un rang qui
+// n'existe pas se dit.
+func TestImage(t *testing.T) {
+	res := get(t, "/image/0")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("code %d", res.StatusCode)
+	}
+	if got := res.Header.Get("Content-Type"); got != "image/png" {
+		t.Errorf("type %q", got)
+	}
+	if got := string(read(t, res)); got != "un PNG d'essai" {
+		t.Errorf("contenu %q", got)
+	}
+	for _, path := range []string{"/image/1", "/image/-1", "/image/bleu"} {
+		if res := get(t, path); res.StatusCode != http.StatusNotFound {
+			t.Errorf("%s : code %d, attendu %d", path, res.StatusCode, http.StatusNotFound)
 		}
 	}
 }

@@ -291,3 +291,30 @@ l'entreprise ; un port fixe, lui, se heurterait à ce qui tourne déjà.
 Aucune bibliothèque n'est embarquée : les deux nuanceurs tiennent en quelques
 lignes, et une bibliothèque de rendu serait une dépendance de plus à suivre,
 exactement ce que le quatrième invariant écarte.
+
+## Les textures
+
+**Un modèle du jeu ne porte presque jamais ses propres images.** Il déclare des
+natures — « ici une peau de personnage », « ici une texture d'équipement »,
+« ici la première peau de créature » — et c'est ce qui l'emploie qui sait quel
+fichier y poser. Une pièce d'armure tient la sienne de son affichage, un
+familier de la créature qu'il est.
+
+La figurine se découpe donc en **surfaces**, une par section de modèle, chacune
+avec son image. C'est le découpage que le jeu impose, et aussi celui qu'attend
+une carte graphique : un appel de dessin par image.
+
+Deux sources sont résolues : la texture d'équipement, par la ressource que
+l'affichage de l'objet désigne, et les trois peaux de créature, par les
+variations de son affichage. **La peau du personnage ne l'est pas** : elle
+n'existe nulle part telle quelle, le jeu l'assemble à partir de la carnation,
+du visage, de la pilosité et d'une couche par pièce portée. Les surfaces qui
+l'attendent sortent sans couleur, et le journal les compte par nature — une
+image absente parce qu'elle reste à composer n'est pas une lecture qui a échoué.
+
+Une texture illisible n'arrête rien non plus : la surface sort sans couleur et
+le manque se dit. Ce qui s'imprime ne dépend d'aucune image.
+
+Les `.blp` sont décodés puis envoyés à la page en PNG, que le navigateur sait
+décoder lui-même. La planche en niveaux de gris, elle, les ignore : sa colonne
+de droite montre le solide, qui sort d'une grille et n'a pas de coordonnées.

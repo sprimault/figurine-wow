@@ -50,6 +50,10 @@ type testBone struct {
 type testSection struct {
 	geoset, blend, bone int
 	at                  m2.Vec3
+	// kind est la nature de la texture que la section réclame. Zéro désigne
+	// une image que le modèle porterait lui-même, et comme aucun modèle
+	// d'essai n'en a, une section à zéro sort sans couleur.
+	kind int
 }
 
 // put écrit des valeurs petit-boutistes à une position.
@@ -146,6 +150,7 @@ func model(files map[int][]byte, id, skel int, bones []testBone, attachments []m
 	copy(s.b, "SKIN")
 	var indices []uint16
 	recs, batches := []byte{}, []byte{}
+	textures, lookup := []byte{}, []byte{}
 	for i, sec := range sections {
 		for c := range 3 {
 			v := make([]byte, 48)
@@ -164,12 +169,23 @@ func model(files map[int][]byte, id, skel int, bones []testBone, attachments []m
 		batch := make([]byte, 24)
 		put(batch, 4, uint16(i))
 		put(batch, 10, uint16(i))
+		put(batch, 0x10, uint16(i))
 		batches = append(batches, batch...)
 		m := make([]byte, 4)
 		put(m, 2, uint16(sec.blend))
 		materials = append(materials, m...)
+		// Une texture et un rang de correspondance par section, dans le même
+		// ordre : aucun modèle d'essai n'en partage, et l'identité se relit.
+		tex := make([]byte, 16)
+		put(tex, 0, uint32(sec.kind))
+		textures = append(textures, tex...)
+		l := make([]byte, 2)
+		put(l, 0, uint16(i))
+		lookup = append(lookup, l...)
 	}
 	k.place(0x3C, 3*len(sections), vertices)
+	k.place(0x50, len(sections), textures)
+	k.place(0x58, len(sections), lookup)
 	k.place(0x70, len(sections), materials)
 	chunks := []byte{}
 	if skel == 0 {
@@ -216,7 +232,9 @@ func model(files map[int][]byte, id, skel int, bones []testBone, attachments []m
 }
 
 // itemHeader reprend les colonnes lues dans ItemDisplayInfo.
-const itemHeader = "ID,ModelResourcesID_0,ModelResourcesID_1,GeosetGroup_0,GeosetGroup_1,GeosetGroup_2,GeosetGroup_3,GeosetGroup_4,GeosetGroup_5," +
+const itemHeader = "ID,ModelResourcesID_0,ModelResourcesID_1," +
+	"ModelMaterialResourcesID_0,ModelMaterialResourcesID_1," +
+	"GeosetGroup_0,GeosetGroup_1,GeosetGroup_2,GeosetGroup_3,GeosetGroup_4,GeosetGroup_5," +
 	"AttachmentGeosetGroup_0,AttachmentGeosetGroup_1,AttachmentGeosetGroup_2,AttachmentGeosetGroup_3,AttachmentGeosetGroup_4,AttachmentGeosetGroup_5," +
 	"HelmetGeosetVis_0,HelmetGeosetVis_1\n"
 
@@ -229,26 +247,34 @@ var tables = map[string]string{
 	"ChrModel":         "ID,DisplayID,ModelFallbackChrModelID,HelmVisFallbackChrModelID\n3,51894,0,0\n4,51895,0,0\n5,51894,0,0\n",
 	// Le familier d'essai : l'échelle 2 de l'affichage est un leurre, seules
 	// comptent celles du modèle, 1,5 × (0 valant 1).
-	"CreatureDisplayInfo":     "ID,ModelID,CreatureModelScale\n51894,6838,1\n60000,6900,2\n",
+	"CreatureDisplayInfo": "ID,ModelID,CreatureModelScale," +
+		"TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2\n" +
+		"51894,6838,1,0,0,0\n60000,6900,2,9100,0,0\n",
 	"CreatureModelData":       "ID,FileDataID,ModelScale,TamedPetBaseScale\n6838,1000,1,1\n6900,3100,1.5,0\n",
 	"ChrCustomizationOption":  "Name_lang,ID,ChrModelID\n\"Face, jaw\",19,3\nHair,20,3\nHair,90,4\n",
 	"ChrCustomizationElement": "ID,ChrCustomizationChoiceID,RelatedChrCustomizationChoiceID,ChrCustomizationGeosetID,ChrCustomizationSkinnedModelID,ChrCustomizationCondModelID\n1,400,0,80,0,0\n2,401,0,81,0,0\n3,402,0,82,0,0\n4,900,0,83,0,0\n",
 	"ChrCustomizationGeoset":  "ID,GeosetType,GeosetID\n80,0,5\n81,0,6\n82,1,3\n83,1,4\n",
 	"ItemModifiedAppearance":  "ID,ItemID,ItemAppearanceModifierID,ItemAppearanceID\n1,10,0,100\n2,11,0,101\n3,11,3,102\n4,12,0,103\n5,13,0,104\n6,14,0,105\n7,15,0,106\n8,16,0,107\n9,17,0,108\n10,18,0,109\n11,19,0,110\n12,20,0,111\n",
 	"ItemAppearance":          "ID,ItemDisplayInfoID\n100,500\n101,501\n102,502\n103,503\n104,504\n105,505\n106,506\n107,507\n108,508\n109,509\n110,510\n111,511\n",
+	// Les épaulières portent la ressource de texture 90, l'épée la 91 — dont
+	// une seule mène à un fichier, pour que les deux cas se distinguent.
 	"ItemDisplayInfo": itemHeader +
-		"500,70,0,0,0,0,0,0,0,0,0,0,0,0,0,246,307\n" + // casque
-		"501,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0\n" +
-		"502,0,0,2,0,1,0,0,0,0,0,0,0,0,0,0,0\n" + // robe, variante 3
-		"503,71,71,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // épaulières
-		"504,72,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // épée
-		"505,73,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // bouclier
-		"506,74,0,2,0,0,0,0,0,1,0,0,0,0,0,0,0\n" + // ceinture épousant le corps
-		"507,75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // cape
-		"508,76,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // ceinture réduite à sa boucle
-		"509,76,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // même boucle, sangle sur le corps
-		"510,77,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // arc
-		"511,78,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n", // arme à feu
+		"500,70,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,246,307\n" + // casque
+		"501,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0\n" +
+		"502,0,0,0,0,2,0,1,0,0,0,0,0,0,0,0,0,0,0\n" + // robe, variante 3
+		"503,71,71,90,90,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // épaulières
+		"504,72,0,91,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // épée
+		"505,73,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // bouclier
+		"506,74,0,0,0,2,0,0,0,0,0,1,0,0,0,0,0,0,0\n" + // ceinture épousant le corps
+		"507,75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // cape
+		"508,76,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // ceinture réduite à sa boucle
+		"509,76,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // même boucle, sangle sur le corps
+		"510,77,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n" + // arc
+		"511,78,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n", // arme à feu
+	// La ressource 91 n'y figure pas : une texture introuvable laisse la pièce
+	// sans couleur sans rien interrompre. Le rang d'emploi 1 est un effet, que
+	// la figurine n'imprime pas.
+	"TextureFileData": "FileDataID,MaterialResourcesID,UsageType\n9000,90,0\n9001,90,1\n",
 	// Les objets 19 et 20 sont les deux armes à distance : un arc, qui se tient
 	// de la main gauche, et une arme à feu, qui se tient de la droite.
 	"Item":                   "ID,InventoryType\n10,1\n11,20\n12,3\n13,21\n14,14\n15,6\n16,16\n17,6\n18,6\n19,15\n20,26\n",
@@ -289,7 +315,11 @@ func source(t *testing.T, skel int) *gamedata.Source {
 		{ID: 53, Bone: 0, Pos: m2.Vec3{0, 0, 70}},
 	}, bodySections())
 	plain := []testBone{{key: -1, parent: -1}}
-	mark := func(x float64) []testSection { return []testSection{{at: m2.Vec3{x, 0, 0}}} }
+	// Les pièces d'équipement réclament une texture d'objet, le familier la
+	// première des trois natures de créature.
+	mark := func(x float64) []testSection {
+		return []testSection{{at: m2.Vec3{x, 0, 0}, kind: m2.TextureObjectSkin}}
+	}
 	model(files, 2000, 0, plain, nil, mark(1))
 	model(files, 2010, 0, plain, nil, mark(2))
 	model(files, 2100, 0, plain, nil, mark(3))
@@ -302,7 +332,7 @@ func source(t *testing.T, skel int) *gamedata.Source {
 	model(files, 2800, 0, plain, nil, mark(8))
 	// Le familier est loin des autres marques : son emplacement ne doit pas
 	// pouvoir coïncider avec celui d'une pièce d'armure.
-	model(files, 3100, 0, plain, nil, mark(20))
+	model(files, 3100, 0, plain, nil, []testSection{{at: m2.Vec3{20, 0, 0}, kind: m2.TextureMonster}})
 	// Os dans un autre ordre que ceux du corps : le bras vient en premier.
 	model(files, 2400, 0, []testBone{{parent: -1, crc: 2, pivot: m2.Vec3{0, 0, 5}}}, nil, []testSection{
 		{geoset: 1802, at: m2.Vec3{7, 0, 5}}, {geoset: 1801, at: m2.Vec3{8, 0, 5}},
@@ -348,8 +378,8 @@ func build(t *testing.T, skel int, items ...blizzard.Item) (*Figure, map[int]boo
 	}
 	shown := map[int]bool{}
 	sections := bodySections()
-	for _, tr := range f.Triangles {
-		if p := tr[0]; p[0] == 0 && p[1] == 0 {
+	for tr := range f.All() {
+		if p := tr.Points[0]; p[0] == 0 && p[1] == 0 {
 			if p[2] == 99 {
 				t.Error("un halo lumineux a été conservé")
 				continue
@@ -378,8 +408,8 @@ func same(t *testing.T, got map[int]bool, want ...int) {
 
 // has cherche une pièce par la position de son premier sommet.
 func has(f *Figure, want m2.Vec3) bool {
-	for _, tr := range f.Triangles {
-		if d := tr[0].Sub(want); math.Sqrt(d.Dot(d)) < 1e-3 {
+	for tr := range f.All() {
+		if d := tr.Points[0].Sub(want); math.Sqrt(d.Dot(d)) < 1e-3 {
 			return true
 		}
 	}
@@ -697,7 +727,7 @@ func TestStandlessSkeletonIsAnnounced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.Triangles) == 0 {
+	if f.Count() == 0 {
 		t.Error("le corps n'a pas été assemblé")
 	}
 	for _, s := range said {
@@ -706,4 +736,71 @@ func TestStandlessSkeletonIsAnnounced(t *testing.T) {
 		}
 	}
 	t.Errorf("l'animation debout absente n'a pas été signalée ; dit : %q", said)
+}
+
+// texturesOf rend les textures des surfaces d'une nature donnée. Chercher par
+// nature plutôt que par position : la pose déplace les sommets, et le corps
+// d'essai ne réclame aucune des natures éprouvées ici.
+func texturesOf(f *Figure, kind int) []m2.Texture {
+	var out []m2.Texture
+	for _, s := range f.Surfaces {
+		if s.Texture.Kind == kind {
+			out = append(out, s.Texture)
+		}
+	}
+	return out
+}
+
+// TestItemTexture vérifie qu'une pièce reçoit la texture de son affichage. Le
+// modèle ne la porte pas : il réclame une image d'équipement, et c'est la
+// table qui dit laquelle.
+func TestItemTexture(t *testing.T) {
+	f, _ := build(t, 0, blizzard.Item{Slot: blizzard.SlotShoulder, ID: 12})
+	got := texturesOf(f, m2.TextureObjectSkin)
+	// Les épaulières posent leurs deux moitiés, qui partagent une ressource.
+	if len(got) != 2 {
+		t.Fatalf("%d surfaces d'équipement, attendu 2", len(got))
+	}
+	for i, tex := range got {
+		if tex.FileID != 9000 {
+			t.Errorf("surface %d : fichier %d, attendu 9000", i, tex.FileID)
+		}
+	}
+}
+
+// TestItemTextureMissing garde l'autre versant : une ressource que la table ne
+// mène à aucun fichier laisse la pièce sans couleur, et n'emprunte pas celle
+// d'une autre.
+func TestItemTextureMissing(t *testing.T) {
+	f, _ := build(t, 0, blizzard.Item{Slot: blizzard.SlotMainHand, ID: 13})
+	got := texturesOf(f, m2.TextureObjectSkin)
+	if len(got) != 1 {
+		t.Fatalf("%d surfaces d'équipement, attendu 1", len(got))
+	}
+	if got[0].FileID != 0 {
+		t.Errorf("fichier %d, attendu aucun", got[0].FileID)
+	}
+}
+
+// TestPetTexture vérifie que le familier reçoit la première des trois
+// variations de son affichage. Un modèle de créature ne porte pas ses images.
+func TestPetTexture(t *testing.T) {
+	ch := &blizzard.Character{Race: 2, Class: 3, Pet: &blizzard.Pet{Display: 60000}}
+	f, err := Build(context.Background(), source(t, 0), ch, Options{Pet: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tex m2.Texture
+	found := false
+	for _, s := range f.Surfaces {
+		if s.Texture.Kind == m2.TextureMonster {
+			tex, found = s.Texture, true
+		}
+	}
+	if !found {
+		t.Fatal("aucune surface de créature")
+	}
+	if tex.FileID != 9100 {
+		t.Errorf("fichier %d, attendu 9100", tex.FileID)
+	}
 }

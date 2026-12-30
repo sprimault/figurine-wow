@@ -23,6 +23,21 @@ const petGap = 0.05
 type pet struct {
 	file  int
 	scale float64
+	// skins sont les trois variations de texture de l'affichage. Un modèle de
+	// créature ne porte pas ses images : il nomme trois natures, et c'est
+	// l'affichage qui dit quels fichiers y poser.
+	skins [3]int
+}
+
+// supply rend l'image d'une nature de créature, ou zéro.
+//
+// Les trois natures se suivent, et leur rang dans la table suit le même ordre.
+// Une créature n'en emploie souvent qu'une.
+func (p *pet) supply(kind int) int {
+	if i := kind - m2.TextureMonster; i >= 0 && i < len(p.skins) {
+		return p.skins[i]
+	}
+	return 0
 }
 
 // resolvePet trouve le modèle du familier et son échelle.
@@ -41,9 +56,15 @@ type pet struct {
 // taille nulle n'existe pas. C'est déduit, comme le reste.
 func resolvePet(ctx context.Context, src *gamedata.Source, display int) (*pet, error) {
 	model := 0
-	err := src.Table(ctx, "CreatureDisplayInfo", []string{"ID", "ModelID"}, func(r gamedata.Row) {
+	p := &pet{}
+	columns := []string{
+		"ID", "ModelID",
+		"TextureVariationFileDataID_0", "TextureVariationFileDataID_1", "TextureVariationFileDataID_2",
+	}
+	err := src.Table(ctx, "CreatureDisplayInfo", columns, func(r gamedata.Row) {
 		if r[0] == display {
 			model = r[1]
+			copy(p.skins[:], r[2:5])
 		}
 	})
 	if err != nil {
@@ -53,7 +74,6 @@ func resolvePet(ctx context.Context, src *gamedata.Source, display int) (*pet, e
 		return nil, fmt.Errorf("affichage %d absent de CreatureDisplayInfo", display)
 	}
 
-	p := &pet{}
 	err = src.Decimals(ctx, "CreatureModelData", []string{"ID", "FileDataID", "ModelScale", "TamedPetBaseScale"}, func(r gamedata.Decimal) {
 		if int(r[0]) == model {
 			p.file = int(r[1])
@@ -112,12 +132,12 @@ func (a *assembler) addPet(p *pet) error {
 		points[i][1] += beside
 		points[i][2] += ground
 	}
-	before := len(a.figure.Triangles)
+	before := a.figure.Count()
 	// Les sections d'une créature sont dans le groupe 0, montré en toutes
 	// circonstances ; le filtre reste celui du corps, pour la créature qui
 	// réclamerait un groupe comme une pièce d'armure le fait.
-	a.figure.add(m, points, defaultGeoset)
-	if len(a.figure.Triangles) == before {
+	a.figure.add(m, points, defaultGeoset, p.supply)
+	if a.figure.Count() == before {
 		return fmt.Errorf("aucune section du modèle %d ne se montre", p.file)
 	}
 	return nil
@@ -137,9 +157,11 @@ func minOf(points []m2.Vec3, axis int) float64 {
 // où le familier peut se poser sans rien toucher.
 func (f *Figure) sideMax() float64 {
 	high := math.Inf(-1)
-	for _, t := range f.Triangles {
-		for _, v := range t {
-			high = math.Max(high, v[1])
+	for _, s := range f.Surfaces {
+		for _, t := range s.Triangles {
+			for _, v := range t.Points {
+				high = math.Max(high, v[1])
+			}
 		}
 	}
 	return high

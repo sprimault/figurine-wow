@@ -15,9 +15,45 @@ import (
 
 // Vertex est un sommet et les os qui l'entraînent.
 type Vertex struct {
-	Pos     Vec3
+	Pos Vec3
+	// UV situe le sommet sur la texture de sa section. Un sommet en porte
+	// deux jeux ; le second ne sert qu'aux reflets d'environnement, et une
+	// figurine n'en a pas l'usage.
+	UV      [2]float64
 	Weights [4]uint8
 	Bones   [4]uint8
+}
+
+// Les natures de texture. Seule la première est un fichier que le modèle
+// désigne lui-même : les autres sont fournies par le contexte, et leur
+// identifiant est nul.
+const (
+	TextureFile = iota
+	TextureSkin
+	TextureObjectSkin
+	_ // lame d'arme
+	_ // manche d'arme
+	_ // environnement
+	TextureHair
+	TextureFacialHair
+	TextureSkinExtra
+	_ // interface
+	_ // peau de personnage cuite
+	// TextureMonster est la première des trois natures d'une créature, qui se
+	// suivent. Leurs images viennent de l'affichage de la créature.
+	TextureMonster
+)
+
+// Texture dit où prendre l'image d'une surface.
+//
+// Kind vaut TextureFile quand le modèle porte lui-même l'identifiant du
+// fichier. Toute autre valeur désigne une image que le modèle ne connaît pas et
+// que l'habillage doit fournir : la peau du personnage, sa pilosité, la texture
+// composée d'une pièce d'armure. FileID est alors nul, et ce n'est pas un
+// manque.
+type Texture struct {
+	Kind   int
+	FileID int
 }
 
 // Attachment est un point du squelette où se fixe un objet.
@@ -32,7 +68,10 @@ type Section struct {
 	Geoset int
 	// Glow signale une surface uniquement lumineuse (halo, reflet), sans
 	// matière à imprimer.
-	Glow      bool
+	Glow bool
+	// Texture est l'indice dans Model.Textures, ou -1 quand la section n'en
+	// a pas — ce qui arrive sur un modèle dont la table est vide.
+	Texture   int
 	Triangles [][3]int
 }
 
@@ -40,6 +79,7 @@ type Section struct {
 type Model struct {
 	Vertices    []Vertex
 	Sections    []Section
+	Textures    []Texture
 	Skeleton    *Skeleton
 	Attachments []Attachment
 }
@@ -53,6 +93,7 @@ const (
 	attachmentSize = 40
 	sectionSize    = 48
 	batchSize      = 24
+	textureSize    = 16
 	firstAdditive  = 3
 )
 
@@ -71,13 +112,15 @@ func Load(id int, load Loader) (*Model, error) {
 
 // parse assemble un modèle à partir de son fichier principal.
 func parse(raw []byte, load Loader) (*Model, error) {
-	var body []byte
+	var body, textureIDs []byte
 	var skinID, skelID int
 	var anims []animFile
 	err := chunk.Each(raw, func(tag string, data []byte) error {
 		switch tag {
 		case "MD21":
 			body = data
+		case "TXID":
+			textureIDs = data
 		case "SFID":
 			if len(data) >= 4 {
 				skinID = int(binary.LittleEndian.Uint32(data))
@@ -111,12 +154,17 @@ func parse(raw []byte, load Loader) (*Model, error) {
 		v.Pos = vec3(r, p)
 		copy(v.Weights[:], r.At(p+12, 4))
 		copy(v.Bones[:], r.At(p+16, 4))
+		// Les douze octets qui suivent les os portent la normale ; les
+		// coordonnées de texture viennent après.
+		v.UV = [2]float64{r.F32(p + 32), r.F32(p + 36)}
 	}
 	n, o = r.Array(0x70, 4)
 	blends := make([]int, n)
 	for i := range blends {
 		blends[i] = r.U16(o + 4*i + 2)
 	}
+	m.Textures = readTextures(r, textureIDs)
+	lookup := readTextureLookup(r)
 	m.Attachments = readAttachments(r, 0xF0)
 	seqs := readSequences(r, 0x1C)
 	bones := readBones(r, 0x2C)
@@ -140,15 +188,46 @@ func parse(raw []byte, load Loader) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	if m.Sections, err = parseSkin(raw, blends, len(m.Vertices)); err != nil {
+	if m.Sections, err = parseSkin(raw, blends, lookup, len(m.Textures), len(m.Vertices)); err != nil {
 		return nil, fmt.Errorf(".skin %d : %w", skinID, err)
 	}
 	return m, nil
 }
 
+// readTextures lit la table des textures du modèle.
+//
+// Le type vit dans le corps du M2, l'identifiant du fichier dans un bloc à
+// part : les deux tables sont parallèles, et un modèle ancien n'a pas la
+// seconde. Il désigne alors ses images par un chemin, que rien ici ne sait
+// ouvrir — gamedata ne connaît que les identifiants. Ces modèles sortent donc
+// sans texture plutôt qu'avec une fausse.
+func readTextures(r *chunk.Reader, ids []byte) []Texture {
+	n, o := r.Array(0x50, textureSize)
+	out := make([]Texture, n)
+	for i := range out {
+		out[i].Kind = r.U32(o + i*textureSize)
+		if 4*i+4 <= len(ids) {
+			out[i].FileID = int(binary.LittleEndian.Uint32(ids[4*i:]))
+		}
+	}
+	return out
+}
+
+// readTextureLookup lit la table qui sépare les lots de dessin des textures.
+// Un lot ne nomme pas sa texture : il donne un rang dans cette table.
+func readTextureLookup(r *chunk.Reader) []int {
+	n, o := r.Array(0x58, 2)
+	out := make([]int, n)
+	for i := range out {
+		out[i] = r.U16(o + 2*i)
+	}
+	return out
+}
+
 // parseSkin lit les sections. blends donne le mode de fusion de chaque
-// matériau du modèle.
-func parseSkin(raw []byte, blends []int, vertices int) ([]Section, error) {
+// matériau du modèle, lookup le rang de texture de chaque lot, et textures le
+// nombre d'entrées de la table du modèle.
+func parseSkin(raw []byte, blends, lookup []int, textures, vertices int) ([]Section, error) {
 	if len(raw) < 48 || string(raw[:4]) != "SKIN" {
 		return nil, errors.New("en-tête non reconnu")
 	}
@@ -163,6 +242,10 @@ func parseSkin(raw []byte, blends []int, vertices int) ([]Section, error) {
 
 	solid := make([]bool, n)
 	textured := make([]bool, n)
+	image := make([]int, n)
+	for i := range image {
+		image[i] = -1
+	}
 	for i := range batches {
 		o := batchAt + i*batchSize
 		section, material := r.U16(o+4), r.U16(o+10)
@@ -173,6 +256,14 @@ func parseSkin(raw []byte, blends []int, vertices int) ([]Section, error) {
 		if material >= len(blends) || blends[material] < firstAdditive {
 			solid[section] = true
 		}
+		// Une section a souvent plusieurs lots, un par couche ; la première
+		// porte la matière, les suivantes des effets. Seule la première
+		// compte ici, d'où le test.
+		if image[section] < 0 {
+			if combo := r.U16(o + 0x10); combo < len(lookup) && lookup[combo] < textures {
+				image[section] = lookup[combo]
+			}
+		}
 	}
 
 	sections := make([]Section, n)
@@ -181,6 +272,7 @@ func parseSkin(raw []byte, blends []int, vertices int) ([]Section, error) {
 		s := &sections[i]
 		s.Geoset = r.U16(o)
 		s.Glow = textured[i] && !solid[i]
+		s.Texture = image[i]
 		// Au-delà de 65 535 indices, le champ de niveau porte les bits hauts.
 		start, count := r.U16(o+8)+r.U16(o+2)<<16, r.U16(o+10)
 		if start+count > indices {
