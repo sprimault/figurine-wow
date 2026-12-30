@@ -6,9 +6,9 @@ code.
 ## La chaîne
 
 ```
-nom ─▶ fiche ─▶ identifiants ─▶ modèles posés ─▶ solide ─▶ STL
-      blizzard   figurine        m2, figurine     stl
-                 gamedata        gamedata, casc
+nom ─▶ fiche ─▶ identifiants ─▶ modèles posés ─▶ solide ─┬▶ STL
+      blizzard   figurine        m2, figurine     stl    └▶ aperçu
+                 gamedata        gamedata, casc             render
 ```
 
 | Paquet | Rôle | Ne connaît pas |
@@ -19,9 +19,10 @@ nom ─▶ fiche ─▶ identifiants ─▶ modèles posés ─▶ solide ─▶
 | `internal/m2` | modèles, squelettes, pose | l'équipement |
 | `internal/figurine` | règles d'habillage, assemblage | les archives, l'impression |
 | `internal/stl` | fermeture et écriture du maillage | le jeu |
+| `internal/render` | vues en niveaux de gris d'un maillage | d'où il vient |
 
-`internal/casc`, `internal/m2`, `internal/stl` et `internal/blizzard` n'importent
-aucun autre paquet du dépôt.
+`internal/casc`, `internal/m2`, `internal/stl`, `internal/render` et
+`internal/blizzard` n'importent aucun autre paquet du dépôt.
 
 ## La fiche
 
@@ -216,3 +217,32 @@ Affiner la grille recollerait ces fragments au corps au lieu de les détacher,
 mais ne les rendrait pas imprimables : ils resteraient sous la buse, sans que
 rien ne le dise. Les écarter en les comptant est le parti inverse, et c'est
 celui que le troisième invariant commande.
+
+## L'aperçu
+
+`-apercu` pose, à côté du maillage, une planche de quatre vues en niveaux de
+gris : la face, les deux profils, le dos. Sans elle, regarder une figurine
+demande de l'ouvrir dans un trancheur, et toute vérification coûte ce que coûte
+un trancheur.
+
+Quatre vues et non une, parce qu'une seule ne montre pas ce qu'on cherche : une
+arme couchée à plat ne se distingue pas d'une arme tenue tant qu'on regarde le
+personnage de face.
+
+Le rendu est calculé en Go. Le confier à une page demanderait quelques centaines
+de lignes de JavaScript que les tests n'atteindraient pas, pour la même image ;
+ici le calcul reste éprouvable, et il sert sans navigateur.
+
+La projection est orthographique : on compare des proportions, qu'une
+perspective fausse. Le cadrage se prend sur la sphère englobante et non sur la
+silhouette. Celle-ci serre mieux, mais elle change à chaque degré de rotation :
+la figurine enflerait en tournant, et deux vues qu'on compare cesseraient de se
+superposer.
+
+Les faces tournées de l'autre côté sont dessinées comme les autres, et la
+lumière les traite de même. Les écarter ne coûterait rien sur un maillage fermé,
+mais le même rastériseur montre les surfaces du jeu, qui sont ouvertes : une
+cape se verrait percée de part en part.
+
+L'aperçu ne porte ni couleur ni texture. Il montre la géométrie, c'est-à-dire ce
+qui s'imprime, et rien de ce qui est peint.

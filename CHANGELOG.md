@@ -55,6 +55,9 @@ reste en français : il n'est jamais publié.
   objets n'ont de modèle que pour les races d'origine, et un casque disparaissait
   faute de déclinaison. L'échec nomme désormais les races qui en ont un, et le
   modèle emprunté est annoncé.
+- `-apercu` écrit, à côté du maillage, une planche de quatre vues en PNG : la
+  face, les deux profils et le dos. Juger une figurine demandait jusqu'ici de
+  l'ouvrir dans un trancheur.
 
 ### Modifié
 
@@ -111,6 +114,8 @@ reste en français : il n'est jamais publié.
   carry a model for the original races, and a helmet used to vanish for want of
   a variant. The failure now names the races that do have one, and a borrowed
   model is reported.
+- `-apercu` writes a PNG sheet of four views next to the mesh: front, both
+  profiles and back. Judging a figure used to mean opening it in a slicer.
 
 ### Changed
 
