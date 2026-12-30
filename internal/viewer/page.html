@@ -39,11 +39,14 @@ let centre = [0, 0, 0], rayon = 1, besoin = true;
 
 const VERTEX = `#version 300 es
 in vec3 position;
+in vec2 coord;
 uniform mat4 vue, projection;
 out vec3 versOeil;
+out vec2 uv;
 void main() {
   vec4 p = vue * vec4(position, 1.0);
   versOeil = p.xyz;
+  uv = coord;
   gl_Position = projection * p;
 }`;
 
@@ -51,15 +54,28 @@ void main() {
 // ce qui épargne autant d'octets qu'il y a de sommets. Sa valeur absolue, comme
 // dans le rastériseur — le modèle assemblé est fait de surfaces ouvertes dont on
 // voit l'envers, et l'écarter percerait une cape de part en part.
+// Le rejet des pixels presque transparents n'est pas un raffinement : une
+// chevelure, une barbe ou une frange de cape sont des rectangles dont la forme
+// est entièrement portée par la transparence de leur image. Les garder opaques
+// mettrait des plaques devant le visage.
 const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 versOeil;
+in vec2 uv;
+uniform sampler2D image;
+uniform bool peinte;
 out vec4 couleur;
 const vec3 lumiere = normalize(vec3(-0.4, 0.5, 0.8));
 void main() {
+  vec3 teinte = vec3(1.0);
+  if (peinte) {
+    vec4 t = texture(image, uv);
+    if (t.a < 0.5) discard;
+    teinte = t.rgb;
+  }
   vec3 n = normalize(cross(dFdx(versOeil), dFdy(versOeil)));
   float g = 0.188 + 0.753 * abs(dot(n, lumiere));
-  couleur = vec4(vec3(g), 1.0);
+  couleur = vec4(teinte * g, 1.0);
 }`;
 
 function compiler(gl, type, source) {
@@ -113,24 +129,57 @@ function matriceProjection(aspect) {
   ]);
 }
 
-function vue(canvas, maillage) {
+// image charge une texture dans le contexte donné.
+//
+// Les deux vues ont chacune leur contexte, donc chacune ses textures : une
+// ressource WebGL n'est pas partageable d'un canvas à l'autre. L'image, elle,
+// n'est téléchargée qu'une fois, le navigateur la gardant en cache.
+async function image(gl, rang) {
+  const src = new Image();
+  src.src = "image/" + rang;
+  await src.decode();
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  return t;
+}
+
+async function vue(canvas, surfaces, images) {
   const gl = canvas.getContext("webgl2", { antialias: true });
   if (!gl) throw new Error("WebGL2 n'est pas disponible");
   const prog = programme(gl);
-  const sommets = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, sommets);
-  gl.bufferData(gl.ARRAY_BUFFER, maillage.points, gl.STATIC_DRAW);
   const place = gl.getAttribLocation(prog, "position");
-  gl.enableVertexAttribArray(place);
-  gl.vertexAttribPointer(place, 3, gl.FLOAT, false, 0, 0);
-  const indices = gl.createBuffer();
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, maillage.indices, gl.STATIC_DRAW);
+  const placeUV = gl.getAttribLocation(prog, "coord");
+
+  // Les sommets arrivent entrelacés — trois flottants de position, deux de
+  // coordonnées — et se lisent tels quels : un seul tampon, deux pointeurs.
+  const lots = surfaces.map((s) => {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, s.sommets, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(place);
+    gl.vertexAttribPointer(place, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(placeUV);
+    gl.vertexAttribPointer(placeUV, 2, gl.FLOAT, false, 20, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, nb: s.indices.length, image: s.image };
+  });
+
+  // Les surfaces nomment leur image par son rang sur le serveur, et non par sa
+  // place dans ce chargement : la correspondance se garde explicitement.
+  const textures = new Map();
+  await Promise.all(images.map(async (rang) => textures.set(rang, await image(gl, rang))));
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0.094, 0.094, 0.094, 1);
 
   const uVue = gl.getUniformLocation(prog, "vue");
   const uProj = gl.getUniformLocation(prog, "projection");
+  const uPeinte = gl.getUniformLocation(prog, "peinte");
   return () => {
     const l = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== l || canvas.height !== h) { canvas.width = l; canvas.height = h; }
@@ -139,18 +188,36 @@ function vue(canvas, maillage) {
     gl.useProgram(prog);
     gl.uniformMatrix4fv(uVue, false, matriceVue());
     gl.uniformMatrix4fv(uProj, false, matriceProjection(l / h));
-    gl.drawElements(gl.TRIANGLES, maillage.indices.length, gl.UNSIGNED_INT, 0);
+    for (const lot of lots) {
+      const t = textures.get(lot.image);
+      gl.uniform1i(uPeinte, t ? 1 : 0);
+      if (t) gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.bindVertexArray(lot.vao);
+      gl.drawElements(gl.TRIANGLES, lot.nb, gl.UNSIGNED_INT, 0);
+    }
   };
 }
 
+const SANS_IMAGE = 0xFFFFFFFF;
+
+// charger découpe le tampon d'un côté : un compteur, trois nombres par surface,
+// puis les données de chacune dans le même ordre.
 async function charger(cote) {
   const tampon = await (await fetch("geometrie?cote=" + cote)).arrayBuffer();
-  const tete = new Uint32Array(tampon, 0, 2);
-  const nb = tete[0], nt = tete[1];
-  return {
-    points: new Float32Array(tampon, 8, nb * 3),
-    indices: new Uint32Array(tampon, 8 + nb * 12, nt * 3),
-  };
+  const n = new Uint32Array(tampon, 0, 1)[0];
+  const tete = new Uint32Array(tampon, 4, n * 3);
+  const surfaces = [];
+  let o = 4 + n * 12;
+  for (let i = 0; i < n; i++) {
+    const nb = tete[3 * i], nt = tete[3 * i + 1], img = tete[3 * i + 2];
+    surfaces.push({
+      sommets: new Float32Array(tampon, o, nb * 5),
+      indices: new Uint32Array(tampon, o + nb * 20, nt * 3),
+      image: img === SANS_IMAGE ? -1 : img,
+    });
+    o += nb * 20 + nt * 12;
+  }
+  return surfaces;
 }
 
 function souris(dessiner) {
@@ -194,10 +261,18 @@ function souris(dessiner) {
     rayon = info.rayon;
     document.title = info.nom + " — figurine-wow";
     const [modele, solide] = await Promise.all([charger("modele"), charger("solide")]);
-    const vues = [
-      vue(document.getElementById("modele"), modele),
-      vue(document.getElementById("solide"), solide),
-    ];
+    // Les rangs d'image sont relevés une fois pour toutes : une texture sert
+    // souvent à plusieurs surfaces, et la charger par surface la téléchargerait
+    // autant de fois.
+    const images = [];
+    for (const s of modele) {
+      if (s.image >= 0 && !images.includes(s.image)) images.push(s.image);
+    }
+    images.sort((a, b) => a - b);
+    const vues = await Promise.all([
+      vue(document.getElementById("modele"), modele, images),
+      vue(document.getElementById("solide"), solide, []),
+    ]);
     const [l, p, h] = info.dimension;
     const [assembles, fermes] = info.triangles;
     etat.textContent = `${l.toFixed(0)} × ${p.toFixed(0)} × ${h.toFixed(0)} mm — `

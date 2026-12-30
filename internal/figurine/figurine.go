@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"math"
 
 	"github.com/sprimault/figurine-wow/internal/blizzard"
@@ -17,14 +18,53 @@ import (
 )
 
 // Triangle est exprimé dans le repère du jeu : z vers le haut, en mètres
-// environ.
-type Triangle [3]m2.Vec3
+// environ. UV situe chaque sommet sur l'image de sa surface.
+type Triangle struct {
+	Points [3]m2.Vec3
+	UV     [3][2]float64
+}
+
+// Surface est un morceau de figurine qui partage une même image.
+//
+// Le découpage suit celui des sections du modèle, parce que c'est à ce
+// niveau-là que l'image est décidée. Une surface se dessine d'un seul tenant,
+// ce qui est aussi ce qu'attend une carte graphique.
+type Surface struct {
+	// Texture reste vide quand la section n'en désigne aucune. Un Kind autre
+	// que m2.TextureFile dit que l'image existe mais vient du contexte, et
+	// que l'identifiant est nul pour cette raison.
+	Texture   m2.Texture
+	Triangles []Triangle
+}
 
 // Figure est le personnage assemblé, encore fait de surfaces ouvertes.
 type Figure struct {
-	Triangles []Triangle
+	Surfaces []Surface
 	// Hauteur du corps seul, casque et armes exclus.
 	BodyMin, BodyMax float64
+}
+
+// Count rend le nombre de triangles de la figurine entière.
+func (f *Figure) Count() int {
+	n := 0
+	for _, s := range f.Surfaces {
+		n += len(s.Triangles)
+	}
+	return n
+}
+
+// All parcourt tous les triangles, surfaces confondues. C'est ce que veut qui
+// se moque de l'image : la fermeture du maillage, une mesure d'encombrement.
+func (f *Figure) All() iter.Seq[Triangle] {
+	return func(yield func(Triangle) bool) {
+		for _, s := range f.Surfaces {
+			for _, t := range s.Triangles {
+				if !yield(t) {
+					return
+				}
+			}
+		}
+	}
 }
 
 // Options regroupe les choix de composition. Chaque champ dit ce qu'on garde.
@@ -159,7 +199,7 @@ func Build(ctx context.Context, src *gamedata.Source, ch *blizzard.Character, op
 		if s.empty() {
 			continue
 		}
-		if err := a.addWorn(s.file, func(g int) bool { return g == s.geoset }); err != nil {
+		if err := a.addWorn(s.file, func(g int) bool { return g == s.geoset }, nil); err != nil {
 			a.log("%s ignorée : %v", s.describe(), err)
 		}
 	}
@@ -204,14 +244,16 @@ func (a *assembler) addBody() error {
 	}
 	a.body, a.pose = body, pose
 	f := a.figure
-	f.add(body, points, a.visible())
-	if len(f.Triangles) == 0 {
+	f.add(body, points, a.visible(), nil)
+	if f.Count() == 0 {
 		return fmt.Errorf("le modèle de corps %d n'a aucune surface visible", a.bodyFile)
 	}
 	f.BodyMin, f.BodyMax = math.Inf(1), math.Inf(-1)
-	for _, t := range f.Triangles {
-		for _, v := range t {
-			f.BodyMin, f.BodyMax = math.Min(f.BodyMin, v[2]), math.Max(f.BodyMax, v[2])
+	for _, s := range f.Surfaces {
+		for _, t := range s.Triangles {
+			for _, v := range t.Points {
+				f.BodyMin, f.BodyMax = math.Min(f.BodyMin, v[2]), math.Max(f.BodyMax, v[2])
+			}
 		}
 	}
 	return nil
@@ -266,10 +308,11 @@ func (a *assembler) addItem(it wornItem) {
 			a.log("%s : modèle emprunté à la race %d, faute d'un modèle pour la race %d", blizzard.SlotName(it.slot), c.race, a.races[0])
 		}
 		var err error
+		skin := a.itemSkin(it, model)
 		if attachment >= 0 {
-			err = a.addAttached(file, attachment)
+			err = a.addAttached(file, attachment, skin)
 		} else {
-			err = a.addWorn(file, wornGeosets(it))
+			err = a.addWorn(file, wornGeosets(it), skin)
 		}
 		if err != nil {
 			a.log("%s ignoré : %v", blizzard.SlotName(it.slot), err)
@@ -321,7 +364,7 @@ func (a *assembler) addItem(it wornItem) {
 }
 
 // addAttached pose un modèle rigide sur un point d'attache.
-func (a *assembler) addAttached(file, attachment int) error {
+func (a *assembler) addAttached(file, attachment int, skin supplier) error {
 	m, err := m2.Load(file, a.load)
 	if err != nil {
 		return err
@@ -335,14 +378,29 @@ func (a *assembler) addAttached(file, attachment int) error {
 		for i, v := range m.Vertices {
 			points[i] = place.Apply(v.Pos)
 		}
-		a.figure.add(m, points, func(int) bool { return true })
+		a.figure.add(m, points, func(int) bool { return true }, skin)
 		return nil
 	}
 	return fmt.Errorf("point d'attache %d absent du corps", attachment)
 }
 
+// itemSkin rend la fourniture d'images d'une pièce : la texture que son
+// affichage pose sur le modèle désigné, quand la table la donne.
+func (a *assembler) itemSkin(it wornItem, model int) supplier {
+	file := a.textures[it.display.materials[model]]
+	if file == 0 {
+		return nil
+	}
+	return func(kind int) int {
+		if kind == m2.TextureObjectSkin {
+			return file
+		}
+		return 0
+	}
+}
+
 // addWorn ajoute un modèle qui suit le squelette du personnage.
-func (a *assembler) addWorn(file int, visible func(int) bool) error {
+func (a *assembler) addWorn(file int, visible func(int) bool, skin supplier) error {
 	m, err := m2.Load(file, a.load)
 	if err != nil {
 		return err
@@ -351,22 +409,44 @@ func (a *assembler) addWorn(file int, visible func(int) bool) error {
 	if err != nil {
 		return fmt.Errorf("modèle %d : %w", file, err)
 	}
-	before := len(a.figure.Triangles)
-	a.figure.add(m, points, visible)
-	if len(a.figure.Triangles) == before {
+	before := a.figure.Count()
+	a.figure.add(m, points, visible, skin)
+	if a.figure.Count() == before {
 		return fmt.Errorf("aucune section du modèle %d ne correspond", file)
 	}
 	return nil
 }
 
-// add retient les sections visibles d'un modèle, halos exclus.
-func (f *Figure) add(m *m2.Model, points []m2.Vec3, visible func(int) bool) {
+// supplier rend le fichier de l'image qu'un modèle ne désigne pas lui-même,
+// pour une nature donnée, ou zéro quand l'appelant ne l'a pas.
+//
+// Un modèle du jeu ne porte presque jamais ses propres textures : il dit « ici
+// va une peau de personnage », « ici une texture d'équipement », et c'est ce
+// qui l'emploie qui sait laquelle. Un objet la tient de son affichage, un
+// familier de la créature qu'il est.
+type supplier func(kind int) int
+
+// add retient les sections visibles d'un modèle, halos exclus. Chaque section
+// retenue devient une surface, avec son image quand elle est connue : celle que
+// le modèle désigne, ou celle que l'appelant fournit pour sa nature.
+func (f *Figure) add(m *m2.Model, points []m2.Vec3, visible func(int) bool, supply supplier) {
 	for _, s := range m.Sections {
 		if s.Glow || !visible(s.Geoset) {
 			continue
 		}
-		for _, t := range s.Triangles {
-			f.Triangles = append(f.Triangles, Triangle{points[t[0]], points[t[1]], points[t[2]]})
+		surface := Surface{Triangles: make([]Triangle, len(s.Triangles))}
+		if s.Texture >= 0 {
+			surface.Texture = m.Textures[s.Texture]
+			if surface.Texture.FileID == 0 && supply != nil {
+				surface.Texture.FileID = supply(surface.Texture.Kind)
+			}
 		}
+		for i, t := range s.Triangles {
+			for c, v := range t {
+				surface.Triangles[i].Points[c] = points[v]
+				surface.Triangles[i].UV[c] = m.Vertices[v].UV
+			}
+		}
+		f.Surfaces = append(f.Surfaces, surface)
 	}
 }

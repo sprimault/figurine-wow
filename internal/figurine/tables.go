@@ -17,9 +17,13 @@ import (
 type display struct {
 	id     int
 	models [2]int
-	groups [6]int
-	attach [6]int
-	helmet [2]int
+	// materials désigne, pour chacun des deux modèles, la ressource qui porte
+	// sa texture. C'est elle qui donne sa couleur à une épaulière : le modèle
+	// ne dit que « ici va une texture d'équipement ».
+	materials [2]int
+	groups    [6]int
+	attach    [6]int
+	helmet    [2]int
 }
 
 // component dit à qui s'adresse une déclinaison de modèle.
@@ -76,6 +80,7 @@ type lookup struct {
 	items   []wornItem
 
 	files      map[int][]int // ressource de modèle → fichiers
+	textures   map[int]int   // ressource de texture → fichier
 	components map[int]component
 	hidden     []int // groupes masqués par le casque
 	pet        *pet
@@ -93,7 +98,7 @@ func set(ids ...int) map[int]bool {
 // resolve traduit la fiche du personnage en identifiants de modèles et de
 // sections.
 func resolve(ctx context.Context, src *gamedata.Source, ch *blizzard.Character) (*lookup, error) {
-	l := &lookup{geosets: map[int]map[int]bool{}, files: map[int][]int{}, components: map[int]component{}}
+	l := &lookup{geosets: map[int]map[int]bool{}, files: map[int][]int{}, textures: map[int]int{}, components: map[int]component{}}
 	if err := l.resolveBody(ctx, src, ch); err != nil {
 		return nil, err
 	}
@@ -348,6 +353,7 @@ func (l *lookup) resolveItems(ctx context.Context, src *gamedata.Source, ch *bli
 	displays := map[int]display{}
 	columns := []string{
 		"ID", "ModelResourcesID_0", "ModelResourcesID_1",
+		"ModelMaterialResourcesID_0", "ModelMaterialResourcesID_1",
 		"GeosetGroup_0", "GeosetGroup_1", "GeosetGroup_2", "GeosetGroup_3", "GeosetGroup_4", "GeosetGroup_5",
 		"AttachmentGeosetGroup_0", "AttachmentGeosetGroup_1", "AttachmentGeosetGroup_2",
 		"AttachmentGeosetGroup_3", "AttachmentGeosetGroup_4", "AttachmentGeosetGroup_5",
@@ -359,9 +365,10 @@ func (l *lookup) resolveItems(ctx context.Context, src *gamedata.Source, ch *bli
 		}
 		d := display{id: r[0]}
 		copy(d.models[:], r[1:3])
-		copy(d.groups[:], r[3:9])
-		copy(d.attach[:], r[9:15])
-		copy(d.helmet[:], r[15:17])
+		copy(d.materials[:], r[3:5])
+		copy(d.groups[:], r[5:11])
+		copy(d.attach[:], r[11:17])
+		copy(d.helmet[:], r[17:19])
 		displays[r[0]] = d
 	})
 	if err != nil {
@@ -405,18 +412,46 @@ func (l *lookup) resolveItems(ctx context.Context, src *gamedata.Source, ch *bli
 	return nil
 }
 
+// usageSkin est le rang d'emploi d'une texture posée sur un modèle d'objet.
+// Les autres rangs servent aux effets, que la figurine n'imprime pas.
+const usageSkin = 0
+
+// resolveTextures trouve le fichier de chaque ressource de texture.
+//
+// Une ressource en désigne plusieurs, une par emploi ; seule celle qui habille
+// le modèle nous intéresse. La table est absente des éditions qui nommaient
+// encore leurs textures par un chemin : l'équipement y sortira sans couleur,
+// ce qui vaut mieux que de refuser la figurine entière.
+func (l *lookup) resolveTextures(ctx context.Context, src *gamedata.Source, materials map[int]bool) error {
+	if len(materials) == 0 {
+		return nil
+	}
+	columns := []string{"FileDataID", "MaterialResourcesID", "UsageType"}
+	return src.OptionalTable(ctx, "TextureFileData", columns, func(r gamedata.Row) {
+		if materials[r[1]] && r[2] == usageSkin {
+			l.textures[r[1]] = r[0]
+		}
+	})
+}
+
 // resolveFiles trouve les fichiers des modèles portés, puis ce que cache le
 // casque.
 func (l *lookup) resolveFiles(ctx context.Context, src *gamedata.Source, ch *blizzard.Character) error {
 	resources := map[int]bool{}
+	materials := map[int]bool{}
 	vis := 0
 	for _, it := range l.items {
 		resources[it.display.models[0]], resources[it.display.models[1]] = true, true
+		materials[it.display.materials[0]], materials[it.display.materials[1]] = true, true
 		if it.slot == blizzard.SlotHead {
 			vis = it.display.helmet[sexOf(ch)]
 		}
 	}
 	delete(resources, 0)
+	delete(materials, 0)
+	if err := l.resolveTextures(ctx, src, materials); err != nil {
+		return err
+	}
 	if len(resources) > 0 {
 		wanted := map[int]bool{}
 		err := src.Table(ctx, "ModelFileData", []string{"FileDataID", "ModelResourcesID"}, func(r gamedata.Row) {

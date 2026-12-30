@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/sprimault/figurine-wow/internal/render"
-	"github.com/sprimault/figurine-wow/internal/stl"
 )
 
 // previewSize est le côté d'une vue en pixels. La planche en pose deux par
@@ -48,32 +47,4 @@ func writePreview(path string, model, solid render.Mesh) error {
 		return err
 	}
 	return f.Close()
-}
-
-// fromSoup convertit la soupe de triangles assemblée en maillage à sommets
-// numérotés, déplacée comme le solide l'a été.
-//
-// Les sommets ne sont pas regroupés : les pièces du jeu se comptent en
-// milliers de triangles là où le solide s'en compte en millions, et partager
-// les sommets d'un maillage qui ne sera que dessiné coûterait plus que le
-// parcours qu'il économise.
-func fromSoup(soup [][3]stl.Point, shift [3]float32) render.Mesh {
-	m := render.Mesh{
-		Points:    make([][3]float32, 0, 3*len(soup)),
-		Triangles: make([][3]int32, 0, len(soup)),
-	}
-	for _, t := range soup {
-		var tri [3]int32
-		for k, p := range t {
-			// #nosec G115 -- un assemblage tient très au large sous 2^31 sommets.
-			tri[k] = int32(len(m.Points))
-			m.Points = append(m.Points, [3]float32{
-				float32(p[0]) + shift[0],
-				float32(p[1]) + shift[1],
-				float32(p[2]) + shift[2],
-			})
-		}
-		m.Triangles = append(m.Triangles, tri)
-	}
-	return m
 }

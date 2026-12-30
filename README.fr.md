@@ -68,6 +68,12 @@ serveur sur une adresse locale, affiche son URL et attend `Ctrl+C`. La page fait
 tourner, zoomer et déplacer les deux ensemble, au même angle. Elle n'écoute que
 sur `127.0.0.1`.
 
+Elle montre les textures du jeu sur l'équipement et sur le familier. **La peau
+du personnage, elle, reste blanche** : le jeu la compose à partir de la
+carnation, du visage et d'une couche par pièce portée, et cette composition
+n'est pas écrite. Le journal compte les surfaces peintes et dit, pour les
+autres, quelle image elles attendent.
+
 Le client ne sert qu'à lire le personnage : `-depuis` rejoue toute la chaîne sans
 lui et sans réseau. Il n'est lié à aucun compte de jeu, et donne accès à tout
 personnage que l'API publie — pas seulement aux vôtres.
