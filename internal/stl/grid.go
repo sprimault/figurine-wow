@@ -17,6 +17,7 @@ type Point [3]float64
 type Params struct {
 	Voxel     float64 // pas d'échantillonnage, en mm
 	Thickness float64 // épaisseur minimale des parois, en mm
+	Seal      float64 // rayon de comblage des creux, en mm
 }
 
 // maxCells borne la mémoire de travail à un peu plus d'un gigaoctet.
@@ -38,7 +39,7 @@ type grid struct {
 	half   float64
 	band   float64
 	dist   []uint8
-	empty  []uint64
+	empty  mask
 }
 
 // newGrid échantillonne la surface puis sépare matière et vide.
@@ -68,9 +69,14 @@ func newGrid(facets []Facet, p Params) (*grid, error) {
 	}
 	g := &grid{voxel: p.Voxel, half: p.Thickness / 2, band: p.Thickness/2 + 2*p.Voxel}
 	total := 1.0
+	// La marge s'élargit du rayon de comblage. Sans cela une boule de ce
+	// rayon ne tiendrait plus entre la figurine et le bord : le dehors
+	// n'offrirait aucun centre, tout se refermerait jusqu'à la face de la
+	// grille, et l'extraction sortirait de ses tableaux au premier cube du
+	// bord.
 	for k := range 3 {
-		g.origin[k] = lo[k] - g.half - 2*p.Voxel
-		g.n[k] = int((hi[k]-lo[k]+p.Thickness)/p.Voxel) + 5
+		g.origin[k] = lo[k] - g.half - 2*p.Voxel - p.Seal
+		g.n[k] = int((hi[k]-lo[k]+p.Thickness+2*p.Seal)/p.Voxel) + 5
 		total *= float64(g.n[k])
 	}
 	if total > maxCells {
@@ -81,7 +87,7 @@ func newGrid(facets []Facet, p Params) (*grid, error) {
 	for i := range g.dist {
 		g.dist[i] = outside
 	}
-	g.empty = make([]uint64, (cells+63)/64)
+	g.empty = newMask(cells)
 	// Les sous-facettes ne sont jamais rassemblées : chaque carreau produit
 	// les siennes, les reporte, et elles sont oubliées. Un modèle courbé fin
 	// en compte des millions, que la mémoire de travail n'a pas à porter.
@@ -94,6 +100,7 @@ func newGrid(facets []Facet, p Params) (*grid, error) {
 		q.each(q.steps(p.Voxel/4), g.stamp)
 	}
 	g.flood()
+	g.seal(p.Seal)
 	g.separate()
 	return g, nil
 }
@@ -102,7 +109,7 @@ func newGrid(facets []Facet, p Params) (*grid, error) {
 func (g *grid) index(x, y, z int) int { return (z*g.n[1]+y)*g.n[0] + x }
 
 // isEmpty dit si une cellule est à l'extérieur.
-func (g *grid) isEmpty(i int) bool { return g.empty[i>>6]&(1<<(i&63)) != 0 }
+func (g *grid) isEmpty(i int) bool { return g.empty.get(i) }
 
 // stamp reporte la distance à un triangle sur les cellules proches.
 func (g *grid) stamp(t [3]Point) {
@@ -156,7 +163,7 @@ func (g *grid) flood() {
 			last++
 		}
 		for j := first; j <= last; j++ {
-			g.empty[(row+j)>>6] |= 1 << ((row + j) & 63)
+			g.empty.set(row + j)
 		}
 		y, z := row/g.n[0]%g.n[1], row/g.n[0]/g.n[1]
 		for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
@@ -182,7 +189,7 @@ func (g *grid) flood() {
 // proprement.
 func (g *grid) separate() {
 	corner := cornerOffsets(g)
-	fill := func(i int) { g.empty[i>>6] &^= 1 << (i & 63) }
+	fill := func(i int) { g.empty.clear(i) }
 	for changed := true; changed; {
 		changed = false
 		for z := range g.n[2] - 1 {

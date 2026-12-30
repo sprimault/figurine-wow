@@ -165,6 +165,16 @@ func run(ctx context.Context, c config) error {
 	return export(ctx, src, fig, ch.Name, c)
 }
 
+// sealRatio donne le rayon de comblage des creux à partir de la hauteur du
+// corps : un millimètre pour les cent cinquante par défaut.
+//
+// La proportion plutôt qu'une mesure fixe, parce qu'un creux de modèle est une
+// fraction de celui-ci. Un rayon d'un millimètre souderait les bottes d'une
+// figurine de soixante exactement comme trois millimètres le font à cent
+// cinquante. Au-delà du double de cette valeur, les épaulières rejoignent le
+// casque ; en deçà, les pattes du familier restent ouvertes.
+const sealRatio = 150
+
 // export met la figurine à l'échelle, la ferme et l'écrit, puis la montre si on
 // le demande.
 func export(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, name string, c config) error {
@@ -180,7 +190,11 @@ func export(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, nam
 		}
 		soup = append(soup, face)
 	}
-	mesh, err := stl.Solidify(soup, stl.Params{Voxel: c.voxel, Thickness: c.thickness})
+	mesh, err := stl.Solidify(soup, stl.Params{
+		Voxel:     c.voxel,
+		Thickness: c.thickness,
+		Seal:      c.height / sealRatio,
+	})
 	if err != nil {
 		return err
 	}

@@ -124,6 +124,11 @@ annonce à chaque pièce concernée.
   en treize mille triangles et sortirait sinon taillé au couteau.
 - Les surfaces sont gonflées d'une demi-épaisseur, soit 0,4 mm par défaut : c'est
   ce qui donne du corps aux capes et aux cheveux.
+- Les creux internes sont refermés, et le trancheur n'a plus à les garnir de
+  supports qu'on ne peut pas retirer. Seuls le sont ceux dont l'entrée est plus
+  étroite que le rayon de comblage : le corps d'une créature, largement ouvert
+  sous le ventre, reste creux là où un personnage sort plein. Les angles
+  rentrants y gagnent un congé.
 - Quand l'édition du jeu ne publie pas l'apparence détaillée, le visage et la
   coiffure sont ceux par défaut, et l'outil le dit.
 - Les worgens et les dracthyrs sortent sous leur forme non humaine.

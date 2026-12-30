@@ -62,6 +62,12 @@ reste en français : il n'est jamais publié.
 - `-page` ouvre une page locale où les deux tournent ensemble : rotation, zoom
   et déplacement, au même angle des deux côtés. L'écoute est sur 127.0.0.1
   seulement, sur un port choisi par le système, et dure jusqu'à Ctrl+C.
+- Les creux internes sont refermés. Les modèles du jeu sont des coques ouvertes
+  quelque part — une patte par l'arrière, un torse par le cou — et ces creux
+  recevaient des supports qu'on ne peut plus retirer une fois la pièce
+  imprimée. Les espaces que la figurine doit garder, entre deux bottes ou sous
+  un bras, sont préservés ; un corps de créature, largement ouvert, reste
+  creux.
 - Les facettes du modèle sont courbées d'après les normales de leurs sommets
   avant d'être échantillonnées. Un personnage du jeu tient en treize mille
   triangles et sortait taillé au couteau ; il sort maintenant rond, sans qu'une
@@ -135,6 +141,11 @@ reste en français : il n'est jamais publié.
 - `-page` opens a local page where both sides turn together: rotate, zoom and
   pan, at the same angle on each side. It listens on 127.0.0.1 only, on a port
   the system picks, and waits for Ctrl+C.
+- Internal hollows are closed again. Game models are shells open somewhere — a
+  paw at the back, a torso at the neck — and those hollows used to receive
+  supports that cannot be removed once the piece is printed. The gaps the
+  figure must keep, between two boots or under an arm, are preserved; a
+  creature's body, wide open, stays hollow.
 - The model's facets are curved from their vertex normals before being
   sampled. A game character holds thirteen thousand triangles and came out
   carved with a knife; it now comes out round, without blunting a sharp edge
