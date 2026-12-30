@@ -55,9 +55,10 @@ reste en français : il n'est jamais publié.
   objets n'ont de modèle que pour les races d'origine, et un casque disparaissait
   faute de déclinaison. L'échec nomme désormais les races qui en ont un, et le
   modèle emprunté est annoncé.
-- `-apercu` écrit, à côté du maillage, une planche de quatre vues en PNG : la
-  face, les deux profils et le dos. Juger une figurine demandait jusqu'ici de
-  l'ouvrir dans un trancheur.
+- `-apercu` écrit, à côté du maillage, une planche en PNG : à gauche le modèle
+  assemblé, à droite le solide qu'on imprime, sous quatre angles — la face, les
+  deux profils et le dos. Ce que l'impression coûte en détail se lit ligne par
+  ligne. Juger une figurine demandait jusqu'ici de l'ouvrir dans un trancheur.
 
 ### Modifié
 
@@ -116,8 +117,10 @@ reste en français : il n'est jamais publié.
   carry a model for the original races, and a helmet used to vanish for want of
   a variant. The failure now names the races that do have one, and a borrowed
   model is reported.
-- `-apercu` writes a PNG sheet of four views next to the mesh: front, both
-  profiles and back. Judging a figure used to mean opening it in a slicer.
+- `-apercu` writes a PNG sheet next to the mesh: the assembled model on the
+  left, the solid that gets printed on the right, from four angles — front, both
+  profiles and back. What printing costs in detail reads row by row. Judging a
+  figure used to mean opening it in a slicer.
 
 ### Changed
 

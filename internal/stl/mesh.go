@@ -103,8 +103,11 @@ func (m *Mesh) quad(outward bool, a, b, c, d int32) {
 	m.Triangles = append(m.Triangles, [3]int32{a, b, c}, [3]int32{a, c, d})
 }
 
-// Drop pose le maillage sur le plateau et le centre.
-func (m *Mesh) Drop() (size [3]float32) {
+// Drop pose le maillage sur le plateau et le centre. Il rend ses dimensions et
+// le déplacement appliqué, que l'appelant reporte sur ce qu'il veut garder dans
+// le même repère — le modèle d'avant la grille, par exemple, dont une vue se
+// compare au solide.
+func (m *Mesh) Drop() (size, shift [3]float32) {
 	lo := [3]float32{math.MaxFloat32, math.MaxFloat32, math.MaxFloat32}
 	hi := [3]float32{-math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
 	for _, p := range m.Points {
@@ -112,13 +115,13 @@ func (m *Mesh) Drop() (size [3]float32) {
 			lo[k], hi[k] = min(lo[k], p[k]), max(hi[k], p[k])
 		}
 	}
-	shift := [3]float32{-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]}
+	shift = [3]float32{-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]}
 	for i := range m.Points {
 		for k := range 3 {
 			m.Points[i][k] += shift[k]
 		}
 	}
-	return [3]float32{hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]}
+	return [3]float32{hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]}, shift
 }
 
 // components rend, pour chaque point, le représentant de son morceau.

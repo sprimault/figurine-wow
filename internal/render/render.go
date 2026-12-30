@@ -54,31 +54,39 @@ var light = unit([3]float32{-0.4, -0.5, -0.8})
 // Render dessine le maillage sous un angle, dans une image carrée de size
 // pixels de côté.
 func Render(m Mesh, v View, size int) *image.Gray {
-	return shrink(frame(m, v, size*sample))
+	return shrink(frame(m, fit(m), v, size*sample))
 }
 
-// Plate assemble quatre vues prises tous les quarts de tour depuis from, dans
-// le sens de lecture.
+// Compare assemble une planche de deux colonnes : left à gauche, right à
+// droite, sur quatre lignes prises tous les quarts de tour depuis from.
 //
-// Quatre plutôt qu'une, parce qu'une seule ne dit pas ce qu'on cherche : une
-// arme couchée à plat ne se distingue pas d'une arme tenue tant qu'on regarde le
-// personnage de face.
+// Quatre angles plutôt qu'un, parce qu'un seul ne dit pas ce qu'on cherche :
+// une arme couchée à plat ne se distingue pas d'une arme tenue tant qu'on
+// regarde le personnage de face.
+//
+// Les deux colonnes partagent un cadrage unique, calculé sur les deux
+// maillages : chacune au sien, elles différeraient d'échelle de ce que la
+// solidification ajoute, et la planche mentirait sur ce qu'elle compare.
 //
 // L'angle de départ est à l'appelant : savoir de quel côté regarde le sujet
 // demande de connaître d'où vient le maillage, et ce paquet l'ignore.
-func Plate(m Mesh, from View, size int) *image.Gray {
-	out := image.NewGray(image.Rect(0, 0, size*2, size*2))
-	for i, quarter := range [4]float64{0, 90, 180, 270} {
-		view := Render(m, View{Yaw: from.Yaw + quarter, Pitch: from.Pitch}, size)
-		at := image.Pt(i%2*size, i/2*size)
-		draw.Draw(out, view.Bounds().Add(at), view, image.Point{}, draw.Src)
+func Compare(left, right Mesh, from View, size int) *image.Gray {
+	out := image.NewGray(image.Rect(0, 0, size*2, size*4))
+	shared := fit(left, right)
+	for row, quarter := range [4]float64{0, 90, 180, 270} {
+		v := View{Yaw: from.Yaw + quarter, Pitch: from.Pitch}
+		for col, m := range [2]Mesh{left, right} {
+			view := shrink(frame(m, shared, v, size*sample))
+			at := image.Pt(col*size, row*size)
+			draw.Draw(out, view.Bounds().Add(at), view, image.Point{}, draw.Src)
+		}
 	}
 	return out
 }
 
 // frame dessine une vue à la résolution de travail, avant réduction.
-func frame(m Mesh, v View, n int) *image.Gray {
-	return frameBands(m, v, n, runtime.NumCPU())
+func frame(m Mesh, f framing, v View, n int) *image.Gray {
+	return frameBands(m, f, v, n, runtime.NumCPU())
 }
 
 // frameBands dessine la vue en se partageant l'image en bandes de lignes, une
@@ -93,7 +101,7 @@ func frame(m Mesh, v View, n int) *image.Gray {
 //
 // Le nombre de bandes est un paramètre pour que les tests puissent confronter
 // le découpage au rendu d'un seul tenant.
-func frameBands(m Mesh, v View, n, bands int) *image.Gray {
+func frameBands(m Mesh, f framing, v View, n, bands int) *image.Gray {
 	img := image.NewGray(image.Rect(0, 0, n, n))
 	for i := range img.Pix {
 		img.Pix[i] = background
@@ -102,7 +110,7 @@ func frameBands(m Mesh, v View, n, bands int) *image.Gray {
 		return img
 	}
 
-	pts := basis(v).screen(m.Points, n)
+	pts := basis(v).screen(m.Points, f, n)
 	depth := make([]float32, n*n)
 	for i := range depth {
 		depth[i] = math.MaxFloat32
