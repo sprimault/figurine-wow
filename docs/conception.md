@@ -240,6 +240,37 @@ Le prix est un gonflement d'une demi-épaisseur. Réparer les surfaces d'origine
 l'éviterait, mais aucune méthode ne le fait à coup sûr sur des morceaux qui se
 traversent.
 
+**Mais la première propriété ne vaut que pour les volumes fermés, et peu le
+sont.** Les modèles du jeu sont des coques dont l'intérieur ne s'affiche jamais,
+et beaucoup s'ouvrent quelque part : une patte de créature par l'arrière, un
+torse par le cou. L'inondation entre par là et laisse la pièce creuse, quand la
+voisine, fermée, sort pleine. Le trancheur garnit alors ces cavités de supports
+qu'on ne peut plus atteindre une fois la pièce imprimée.
+
+**La règle est donc : l'extérieur aussi détaillé que possible, l'intérieur
+plein.** Ce qui est plein dans le fichier ne l'est pas dans la machine — un
+solide sans cavité laisse le trancheur choisir son remplissage, là où une coque
+creuse le lui retire.
+
+Le vide subit pour cela une ouverture morphologique : une cellule ne reste vide
+que si une boule d'un rayon donné la couvre sans mordre sur la matière, et si
+cette boule peut rouler depuis le bord de la grille. Un creux dont l'entrée est
+plus étroite que le rayon n'admet aucune boule venue du dehors, et se remplit.
+Le résultat contient toujours la matière d'avant, jamais moins, donc la
+fermeture du maillage reste acquise.
+
+**Le rayon est une proportion de la figurine**, et non une mesure fixe : un
+creux de modèle est une fraction de celui-ci, et un rayon absolu se comporterait
+autrement à chaque taille demandée. Il est borné des deux côtés, et les deux
+bornes se touchent presque. Trop petit, les cavités restent ouvertes ; trop
+grand, les épaulières rejoignent le casque et les bottes se soudent au ras du
+plateau. La marge de la grille s'élargit d'autant, faute de quoi aucune boule ne
+tiendrait entre la figurine et le bord et tout se refermerait jusqu'à la face.
+
+La contrepartie, elle, est inévitable : une boule qui longe une paroi n'atteint
+pas le fond d'un angle rentrant, qui reçoit un congé de son rayon. C'est le seul
+endroit où la méthode s'écarte du modèle.
+
 La surface est extraite par *surface nets*. La méthode produit une arête partagée
 par quatre faces quand deux parties se touchent par un coin : ces cellules sont
 comblées avant l'extraction, ce qui garantit un maillage que tout trancheur

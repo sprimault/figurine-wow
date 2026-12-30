@@ -121,6 +121,10 @@ every piece concerned.
   and would otherwise come out carved with a knife.
 - Surfaces are inflated by half the wall thickness, 0.4 mm by default: this is
   what gives capes and hair a body.
+- Internal hollows are closed again, and the slicer no longer fills them with
+  supports that cannot be removed. Only those whose entrance is narrower than
+  the sealing radius are: a creature's body, wide open under the belly, stays
+  hollow where a character comes out solid. Reentrant angles gain a fillet.
 - When a game edition does not publish detailed appearance, face and hair are the
   default ones, and the tool says so.
 - Worgen and dracthyr come out in their non-human form.
