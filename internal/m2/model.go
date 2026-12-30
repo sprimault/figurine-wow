@@ -9,6 +9,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+
+	"github.com/sprimault/figurine-wow/internal/chunk"
 )
 
 // Vertex est un sommet et les os qui l'entraînent.
@@ -72,7 +74,7 @@ func parse(raw []byte, load Loader) (*Model, error) {
 	var body []byte
 	var skinID, skelID int
 	var anims []animFile
-	err := chunks(raw, func(tag string, data []byte) error {
+	err := chunk.Each(raw, func(tag string, data []byte) error {
 		switch tag {
 		case "MD21":
 			body = data
@@ -99,27 +101,27 @@ func parse(raw []byte, load Loader) (*Model, error) {
 		return nil, errors.New("aucun fichier .skin")
 	}
 
-	r := &reader{b: body}
+	r := chunk.New(body)
 	m := &Model{}
-	n, o := r.array(0x3C, vertexSize)
+	n, o := r.Array(0x3C, vertexSize)
 	m.Vertices = make([]Vertex, n)
 	for i := range m.Vertices {
 		v := &m.Vertices[i]
 		p := o + i*vertexSize
-		v.Pos = r.vec3(p)
-		copy(v.Weights[:], r.at(p+12, 4))
-		copy(v.Bones[:], r.at(p+16, 4))
+		v.Pos = vec3(r, p)
+		copy(v.Weights[:], r.At(p+12, 4))
+		copy(v.Bones[:], r.At(p+16, 4))
 	}
-	n, o = r.array(0x70, 4)
+	n, o = r.Array(0x70, 4)
 	blends := make([]int, n)
 	for i := range blends {
-		blends[i] = r.u16(o + 4*i + 2)
+		blends[i] = r.U16(o + 4*i + 2)
 	}
 	m.Attachments = readAttachments(r, 0xF0)
 	seqs := readSequences(r, 0x1C)
 	bones := readBones(r, 0x2C)
-	if r.err != nil {
-		return nil, r.err
+	if r.Err() != nil {
+		return nil, r.Err()
 	}
 
 	if skelID != 0 {
@@ -150,20 +152,20 @@ func parseSkin(raw []byte, blends []int, vertices int) ([]Section, error) {
 	if len(raw) < 48 || string(raw[:4]) != "SKIN" {
 		return nil, errors.New("en-tête non reconnu")
 	}
-	r := &reader{b: raw}
-	lookups, lookupAt := r.array(0x04, 2)
-	indices, indexAt := r.array(0x0C, 2)
-	n, sectionAt := r.array(0x1C, sectionSize)
-	batches, batchAt := r.array(0x24, batchSize)
-	if r.err != nil {
-		return nil, r.err
+	r := chunk.New(raw)
+	lookups, lookupAt := r.Array(0x04, 2)
+	indices, indexAt := r.Array(0x0C, 2)
+	n, sectionAt := r.Array(0x1C, sectionSize)
+	batches, batchAt := r.Array(0x24, batchSize)
+	if r.Err() != nil {
+		return nil, r.Err()
 	}
 
 	solid := make([]bool, n)
 	textured := make([]bool, n)
 	for i := range batches {
 		o := batchAt + i*batchSize
-		section, material := r.u16(o+4), r.u16(o+10)
+		section, material := r.U16(o+4), r.U16(o+10)
 		if section >= n {
 			continue
 		}
@@ -177,21 +179,21 @@ func parseSkin(raw []byte, blends []int, vertices int) ([]Section, error) {
 	for i := range sections {
 		o := sectionAt + i*sectionSize
 		s := &sections[i]
-		s.Geoset = r.u16(o)
+		s.Geoset = r.U16(o)
 		s.Glow = textured[i] && !solid[i]
 		// Au-delà de 65 535 indices, le champ de niveau porte les bits hauts.
-		start, count := r.u16(o+8)+r.u16(o+2)<<16, r.u16(o+10)
+		start, count := r.U16(o+8)+r.U16(o+2)<<16, r.U16(o+10)
 		if start+count > indices {
 			return nil, fmt.Errorf("section %d hors des indices", i)
 		}
 		s.Triangles = make([][3]int, count/3)
 		for t := range s.Triangles {
 			for c := range 3 {
-				l := r.u16(indexAt + 2*(start+3*t+c))
+				l := r.U16(indexAt + 2*(start+3*t+c))
 				if l >= lookups {
 					return nil, fmt.Errorf("section %d : indice %d hors table", i, l)
 				}
-				v := r.u16(lookupAt + 2*l)
+				v := r.U16(lookupAt + 2*l)
 				if v >= vertices {
 					return nil, fmt.Errorf("section %d : sommet %d inexistant", i, v)
 				}
@@ -199,16 +201,16 @@ func parseSkin(raw []byte, blends []int, vertices int) ([]Section, error) {
 			}
 		}
 	}
-	return sections, r.err
+	return sections, r.Err()
 }
 
 // readAttachments lit les points d'attache, dans un .m2 comme dans un .skel.
-func readAttachments(r *reader, at int) []Attachment {
-	n, o := r.array(at, attachmentSize)
+func readAttachments(r *chunk.Reader, at int) []Attachment {
+	n, o := r.Array(at, attachmentSize)
 	out := make([]Attachment, n)
 	for i := range out {
 		p := o + i*attachmentSize
-		out[i] = Attachment{ID: r.u32(p), Bone: r.u16(p + 4), Pos: r.vec3(p + 8)}
+		out[i] = Attachment{ID: r.U32(p), Bone: r.U16(p + 4), Pos: vec3(r, p+8)}
 	}
 	return out
 }
