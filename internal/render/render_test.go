@@ -6,6 +6,7 @@ package render
 import (
 	"image"
 	"math"
+	"strconv"
 	"testing"
 )
 
@@ -25,6 +26,46 @@ func cube(side float32) Mesh {
 			{0, 4, 7}, {0, 7, 3}, // x bas
 			{1, 2, 6}, {1, 6, 5}, // x haut
 		},
+	}
+}
+
+// sphere fabrique une sphère maillée. Elle sert aux mesures : à 670 anneaux,
+// elle porte autant de triangles et de sommets qu'une figurine voxelisée, donc
+// la même charge que le rendu rencontre pour de vrai.
+func sphere(rings, sectors int) Mesh {
+	m := Mesh{}
+	for i := range rings + 1 {
+		phi := math.Pi * float64(i) / float64(rings)
+		for j := range sectors {
+			theta := 2 * math.Pi * float64(j) / float64(sectors)
+			m.Points = append(m.Points, [3]float32{
+				float32(math.Sin(phi) * math.Cos(theta)),
+				float32(math.Sin(phi) * math.Sin(theta)),
+				float32(math.Cos(phi)),
+			})
+		}
+	}
+	for i := range rings {
+		for j := range sectors {
+			a, b := int32(i*sectors+j), int32(i*sectors+(j+1)%sectors)
+			s := int32(sectors)
+			m.Triangles = append(m.Triangles, [3]int32{a, b, a + s}, [3]int32{b, b + s, a + s})
+		}
+	}
+	return m
+}
+
+// BenchmarkBands mesure le rendu selon le nombre de bandes. C'est ce qui fixe
+// le découpage : au-delà d'un certain nombre, le filtrage des triangles, refait
+// par chaque bande, coûte plus que le parallélisme ne rapporte.
+func BenchmarkBands(b *testing.B) {
+	m := sphere(670, 670)
+	for _, bands := range []int{1, 2, 4, 8, 12, 24, 48, 96} {
+		b.Run(strconv.Itoa(bands), func(b *testing.B) {
+			for b.Loop() {
+				frameBands(m, View{Yaw: 30, Pitch: 20}, 1200, bands)
+			}
+		})
 	}
 }
 
@@ -112,13 +153,13 @@ func TestDepth(t *testing.T) {
 	far := [3][3]float32{{10, 10, 9}, {50, 10, 9}, {10, 50, 20}}
 
 	alone := blank(64)
-	raster(alone.img, alone.depth, near[0], near[1], near[2])
+	raster(alone.img, alone.depth, near[0], near[1], near[2], 0, 64)
 	want := alone.img.Pix[20*64+20]
 
 	for _, order := range [][2][3][3]float32{{near, far}, {far, near}} {
 		b := blank(64)
 		for _, tri := range order {
-			raster(b.img, b.depth, tri[0], tri[1], tri[2])
+			raster(b.img, b.depth, tri[0], tri[1], tri[2], 0, 64)
 		}
 		if got := b.img.Pix[20*64+20]; got != want {
 			t.Errorf("gris %#x, attendu celui de la face proche %#x", got, want)
@@ -188,9 +229,32 @@ func cross(a, b [3]float32) [3]float32 {
 // appelant de le demander.
 func TestRasterOffscreen(t *testing.T) {
 	b := blank(16)
-	raster(b.img, b.depth, [3]float32{-500, -500, 0}, [3]float32{500, -500, 0}, [3]float32{0, 500, 0})
+	raster(b.img, b.depth, [3]float32{-500, -500, 0}, [3]float32{500, -500, 0}, [3]float32{0, 500, 0}, 0, 16)
 	if b.img.Pix[0] == background {
 		t.Error("le coin devrait être couvert")
+	}
+}
+
+// TestBands confronte le rendu en bandes au rendu d'un seul tenant : découper
+// l'image entre plusieurs goroutines ne doit pas changer un pixel.
+//
+// C'est la propriété que la parallélisation met en jeu. Une bande qui déborde
+// sur sa voisine, ou un triangle rejeté par les deux bandes qu'il chevauche,
+// laisse une couture que seule cette comparaison attrape — l'image reste
+// plausible.
+func TestBands(t *testing.T) {
+	const n = 97 // premier, pour que les bandes tombent mal.
+	m := cube(2)
+	m.Points = append(m.Points, [3]float32{3, 1, -1}, [3]float32{-3, 1, 1})
+	m.Triangles = append(m.Triangles, [3]int32{1, 8, 9}, [3]int32{4, 9, 8})
+
+	v := View{Yaw: 23, Pitch: 14}
+	want := frameBands(m, v, n, 1)
+	for _, bands := range []int{2, 3, 7, 16, n, 2 * n} {
+		got := frameBands(m, v, n, bands)
+		if string(got.Pix) != string(want.Pix) {
+			t.Errorf("%d bandes : l'image diffère du rendu d'un seul tenant", bands)
+		}
 	}
 }
 

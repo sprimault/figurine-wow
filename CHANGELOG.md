@@ -64,6 +64,8 @@ reste en français : il n'est jamais publié.
 - La fiche et le maillage sont écrits dans `characters/`, que l'outil crée au
   besoin, au lieu du répertoire courant. Un chemin donné à `-sortie` prime
   toujours.
+- L'aperçu se dessine en bandes réparties sur les cœurs disponibles, et sort
+  environ quatre fois plus vite.
 
 ### Corrigé
 
@@ -122,6 +124,8 @@ reste en français : il n'est jamais publié.
 - The sheet and the mesh are written to `characters/`, which the tool creates as
   needed, instead of the working directory. A path given to `-sortie` still
   wins.
+- The preview is drawn in bands spread over the available cores, and comes out
+  about four times faster.
 
 ### Fixed
 
