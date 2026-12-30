@@ -58,9 +58,10 @@ fiche du personnage (`.json`) et le maillage (`.stl`). La fiche se corrige à la
 main et se reprend sans repasser par l'API, avec
 `-depuis characters/personnage.json`.
 
-`-apercu` en ajoute un troisième : une planche de quatre vues en PNG — la face,
-les deux profils, le dos — pour juger la figurine sans ouvrir de trancheur. Elle
-montre la géométrie seule, ni couleur ni texture.
+`-apercu` en ajoute un troisième : une planche en PNG qui met côte à côte le
+modèle assemblé et le solide qu'on imprime, sous quatre angles — la face, les
+deux profils, le dos. Ce que l'impression coûte en détail s'y lit sans ouvrir de
+trancheur. Elle montre la géométrie seule, ni couleur ni texture.
 
 Le client ne sert qu'à lire le personnage : `-depuis` rejoue toute la chaîne sans
 lui et sans réseau. Il n'est lié à aucun compte de jeu, et donne accès à tout
@@ -77,7 +78,7 @@ personnage que l'API publie — pas seulement aux vôtres.
 | `-sans-casque` | | retirer le casque, et rendre au crâne ce qu'il masquait |
 | `-sans-cape` | | retirer la cape |
 | `-sans-familier` | | ne pas poser le familier du chasseur |
-| `-apercu` | | écrire aussi un PNG de quatre vues à côté du maillage |
+| `-apercu` | | écrire aussi un PNG comparant le modèle et le solide |
 | `-installation` | `auto` | dossier de World of Warcraft ; `""` pour s'en passer |
 | `-sortie` | `characters/` | fichier STL à écrire |
 | `-depuis` | | reprendre une fiche enregistrée |

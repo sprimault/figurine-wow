@@ -85,8 +85,32 @@ func TestSheetGetsThickness(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(t, m)
-	if size := m.Drop(); math.Abs(float64(size[1])-0.8) > 0.05 {
+	if size, _ := m.Drop(); math.Abs(float64(size[1])-0.8) > 0.05 {
 		t.Errorf("épaisseur %.2f", size[1])
+	}
+}
+
+// TestDropReportsItsShift vérifie que le déplacement rendu par Drop est bien
+// celui qu'elle a appliqué.
+//
+// C'est ce qui permet de garder un autre maillage dans le même repère — le
+// modèle d'avant la grille, dont une vue se compare au solide. Un décalage faux
+// les ferait flotter l'un par rapport à l'autre, sans que rien ne le dise.
+func TestDropReportsItsShift(t *testing.T) {
+	m, err := Solidify(box(Point{4, -7, 2}, Point{9, 1, 13}, false), Params{Voxel: 0.5, Thickness: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := make([][3]float32, len(m.Points))
+	copy(before, m.Points)
+
+	_, shift := m.Drop()
+	for i, p := range m.Points {
+		for k := range 3 {
+			if d := p[k] - (before[i][k] + shift[k]); math.Abs(float64(d)) > 1e-5 {
+				t.Fatalf("sommet %d, axe %d : écart de %.6f avec le déplacement annoncé", i, k, d)
+			}
+		}
 	}
 }
 

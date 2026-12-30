@@ -25,48 +25,70 @@ func basis(v View) camera {
 	}
 }
 
+// framing est le cadrage d'une ou plusieurs vues : le point autour duquel on
+// tourne, et le rayon qui doit tenir dans l'image.
+//
+// Le rayon vient de la sphère englobante et non de la silhouette. Un cadrage
+// serré sur ce qu'on voit tire mieux parti de l'image, mais il change à chaque
+// degré de rotation : la figurine enflerait et maigrirait en tournant.
+//
+// Le cadrage est séparé de la projection pour qu'une même valeur serve
+// plusieurs maillages. Deux vues d'un même objet — le modèle et le solide qu'on
+// en tire — doivent être à la même échelle, faute de quoi la comparaison ment
+// sur la seule chose qu'elle prétend montrer.
+type framing struct {
+	center [3]float64
+	radius float64
+}
+
+// fit rend le cadrage qui tient tous les maillages donnés.
+func fit(meshes ...Mesh) framing {
+	lo := [3]float64{math.MaxFloat64, math.MaxFloat64, math.MaxFloat64}
+	hi := [3]float64{-math.MaxFloat64, -math.MaxFloat64, -math.MaxFloat64}
+	for _, m := range meshes {
+		for _, p := range m.Points {
+			for k := range 3 {
+				lo[k], hi[k] = min(lo[k], float64(p[k])), max(hi[k], float64(p[k]))
+			}
+		}
+	}
+	var f framing
+	if lo[0] > hi[0] {
+		return framing{radius: 1} // aucun sommet : il n'y a rien à cadrer.
+	}
+	for k := range 3 {
+		f.center[k] = (lo[k] + hi[k]) / 2
+	}
+	for _, m := range meshes {
+		for _, p := range m.Points {
+			var d float64
+			for k := range 3 {
+				e := float64(p[k]) - f.center[k]
+				d += e * e
+			}
+			f.radius = max(f.radius, math.Sqrt(d))
+		}
+	}
+	if f.radius == 0 {
+		f.radius = 1 // un maillage réduit à un point n'a pas d'échelle propre.
+	}
+	return f
+}
+
 // screen place les sommets dans le repère de l'image : x vers la droite, y vers
 // le bas, z vers le fond, tous trois en pixels.
 //
 // Les trois axes partagent l'échelle. Autrement la normale d'une face, déduite
 // de ses sommets projetés, serait déformée en profondeur et l'ombrage mentirait.
-//
-// Cette échelle vient de la sphère englobante et non de la silhouette. Un
-// cadrage serré sur ce qu'on voit tire mieux parti de l'image, mais il change à
-// chaque degré de rotation : la figurine enflerait et maigrirait en tournant, et
-// deux vues qu'on compare cesseraient de se superposer.
-func (c camera) screen(points [][3]float32, n int) [][3]float32 {
-	lo, hi := points[0], points[0]
-	for _, p := range points {
-		for k := range 3 {
-			lo[k], hi[k] = min(lo[k], p[k]), max(hi[k], p[k])
-		}
-	}
-	var center [3]float64
-	for k := range 3 {
-		center[k] = (float64(lo[k]) + float64(hi[k])) / 2
-	}
-	radius := 0.0
-	for _, p := range points {
-		var d float64
-		for k := range 3 {
-			e := float64(p[k]) - center[k]
-			d += e * e
-		}
-		radius = max(radius, math.Sqrt(d))
-	}
-	if radius == 0 {
-		radius = 1 // un maillage réduit à un point n'a pas d'échelle propre.
-	}
-
-	scale := (1 - 2*margin) * float64(n) / (2 * radius)
+func (c camera) screen(points [][3]float32, f framing, n int) [][3]float32 {
+	scale := (1 - 2*margin) * float64(n) / (2 * f.radius)
 	half := float64(n) / 2
 	out := make([][3]float32, len(points))
 	for i, p := range points {
 		d := [3]float64{
-			float64(p[0]) - center[0],
-			float64(p[1]) - center[1],
-			float64(p[2]) - center[2],
+			float64(p[0]) - f.center[0],
+			float64(p[1]) - f.center[1],
+			float64(p[2]) - f.center[2],
 		}
 		out[i] = [3]float32{
 			float32(half + dot(d, c.right)*scale),

@@ -63,7 +63,7 @@ func BenchmarkBands(b *testing.B) {
 	for _, bands := range []int{1, 2, 4, 8, 12, 24, 48, 96} {
 		b.Run(strconv.Itoa(bands), func(b *testing.B) {
 			for b.Loop() {
-				frameBands(m, View{Yaw: 30, Pitch: 20}, 1200, bands)
+				frameBands(m, fit(m), View{Yaw: 30, Pitch: 20}, 1200, bands)
 			}
 		})
 	}
@@ -249,53 +249,87 @@ func TestBands(t *testing.T) {
 	m.Triangles = append(m.Triangles, [3]int32{1, 8, 9}, [3]int32{4, 9, 8})
 
 	v := View{Yaw: 23, Pitch: 14}
-	want := frameBands(m, v, n, 1)
+	f := fit(m)
+	want := frameBands(m, f, v, n, 1)
 	for _, bands := range []int{2, 3, 7, 16, n, 2 * n} {
-		got := frameBands(m, v, n, bands)
+		got := frameBands(m, f, v, n, bands)
 		if string(got.Pix) != string(want.Pix) {
 			t.Errorf("%d bandes : l'image diffère du rendu d'un seul tenant", bands)
 		}
 	}
 }
 
-// TestPlate vérifie la planche : quatre vues dans une image deux fois plus
-// large, et des quartiers qui diffèrent quand l'objet n'est pas symétrique.
-func TestPlate(t *testing.T) {
+// cell découpe une case de la planche, à la colonne et à la ligne données.
+func cell(p *image.Gray, size, col, row int) string {
+	out := make([]byte, 0, size*size)
+	for y := range size {
+		at := (row*size+y)*p.Stride + col*size
+		out = append(out, p.Pix[at:at+size]...)
+	}
+	return string(out)
+}
+
+// TestCompare vérifie la planche : deux colonnes sur quatre lignes, un angle
+// par ligne, et l'angle de départ qui commande la première.
+func TestCompare(t *testing.T) {
 	const size = 60
 	// Un cube flanqué d'un éperon sur +X : les quatre quarts de tour ne peuvent
 	// pas se ressembler.
-	m := cube(2)
-	m.Points = append(m.Points, [3]float32{3, 0, 0})
-	m.Triangles = append(m.Triangles, [3]int32{1, 2, 8})
+	left := cube(2)
+	left.Points = append(left.Points, [3]float32{3, 0, 0})
+	left.Triangles = append(left.Triangles, [3]int32{1, 2, 8})
+	right := cube(1.6)
 
-	p := Plate(m, View{}, size)
-	if w, h := p.Bounds().Dx(), p.Bounds().Dy(); w != 2*size || h != 2*size {
-		t.Fatalf("planche de %d × %d, attendu %d × %d", w, h, 2*size, 2*size)
+	p := Compare(left, right, View{}, size)
+	if w, h := p.Bounds().Dx(), p.Bounds().Dy(); w != 2*size || h != 4*size {
+		t.Fatalf("planche de %d × %d, attendu %d × %d", w, h, 2*size, 4*size)
 	}
 
-	quarter := func(i int) []byte {
-		out := make([]byte, 0, size*size)
+	for row := 1; row < 4; row++ {
+		if cell(p, size, 0, row) == cell(p, size, 0, 0) {
+			t.Errorf("ligne %d : le modèle y est identique à la première", row)
+		}
+	}
+	if cell(p, size, 1, 0) == cell(p, size, 0, 0) {
+		t.Error("les deux colonnes montrent la même chose")
+	}
+
+	// L'angle de départ commande la première ligne : c'est par lui que
+	// l'appelant ouvre la planche sur la face du personnage, non sur un profil.
+	turned := Compare(left, right, View{Yaw: 90}, size)
+	if cell(turned, size, 0, 0) != cell(p, size, 0, 1) {
+		t.Error("partir d'un quart de tour devrait ouvrir sur la deuxième ligne de la planche droite")
+	}
+}
+
+// TestCompareSharesFraming vérifie que les deux colonnes sont à la même
+// échelle.
+//
+// C'est ce que la planche prétend montrer : ce que la solidification ajoute au
+// modèle. Chaque colonne cadrée sur son propre maillage, le plus petit serait
+// agrandi pour remplir sa case, et deux objets de tailles différentes
+// paraîtraient identiques — la planche serait plausible et fausse.
+func TestCompareSharesFraming(t *testing.T) {
+	const size = 80
+	big, small := cube(2), cube(1)
+
+	p := Compare(big, small, View{}, size)
+	extentOf := func(col int) int {
+		rows := 0
 		for y := range size {
-			row := (i/2*size+y)*p.Stride + i%2*size
-			out = append(out, p.Pix[row:row+size]...)
+			at := y*p.Stride + col*size
+			for _, v := range p.Pix[at : at+size] {
+				if v != background {
+					rows++
+					break
+				}
+			}
 		}
-		return out
+		return rows
 	}
-	for i := 1; i < 4; i++ {
-		if string(quarter(i)) == string(quarter(0)) {
-			t.Errorf("le quartier %d est identique au premier", i)
-		}
-	}
-
-	// L'angle de départ commande la première vue : c'est par lui que l'appelant
-	// ouvre la planche sur la face du personnage plutôt que sur un profil.
-	turned := Plate(m, View{Yaw: 90}, size)
-	first := make([]byte, 0, size*size)
-	for y := range size {
-		first = append(first, turned.Pix[y*turned.Stride:y*turned.Stride+size]...)
-	}
-	if string(first) != string(quarter(1)) {
-		t.Error("partir d'un quart de tour devrait ouvrir sur la deuxième vue de la planche droite")
+	left, right := extentOf(0), extentOf(1)
+	if ratio := float64(left) / float64(right); ratio < 1.8 || ratio > 2.2 {
+		t.Errorf("rapport des hauteurs %.2f (%d et %d pixels), attendu 2", ratio, left, right)
 	}
 }
 
@@ -307,7 +341,7 @@ func TestBasisOrientation(t *testing.T) {
 		Points:    [][3]float32{{1, 0, 0}, {0, 0, 1}, {0, 1, 0}, {-1, -1, -1}},
 		Triangles: [][3]int32{{0, 1, 2}},
 	}
-	pts := basis(View{}).screen(m.Points, 100)
+	pts := basis(View{}).screen(m.Points, fit(m), 100)
 	if pts[0][0] <= 50 {
 		t.Errorf("+X devrait être à droite du centre, x = %.1f", pts[0][0])
 	}

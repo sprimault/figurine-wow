@@ -220,14 +220,21 @@ celui que le troisième invariant commande.
 
 ## L'aperçu
 
-`-apercu` pose, à côté du maillage, une planche de quatre vues en niveaux de
-gris : la face, les deux profils, le dos. Sans elle, regarder une figurine
-demande de l'ouvrir dans un trancheur, et toute vérification coûte ce que coûte
-un trancheur.
+`-apercu` pose, à côté du maillage, une planche en niveaux de gris : à gauche le
+modèle assemblé, à droite le solide qu'on imprime, sur quatre lignes — la face,
+les deux profils, le dos. Sans elle, regarder une figurine demande de l'ouvrir
+dans un trancheur, et toute vérification coûte ce que coûte un trancheur.
 
-Quatre vues et non une, parce qu'une seule ne montre pas ce qu'on cherche : une
+Quatre angles et non un, parce qu'un seul ne montre pas ce qu'on cherche : une
 arme couchée à plat ne se distingue pas d'une arme tenue tant qu'on regarde le
 personnage de face.
+
+Deux colonnes, parce que la question n'est pas seulement à quoi ressemble la
+figurine, mais ce que l'impression lui coûte. À gauche le maillage tel
+qu'assemblé, lisse et ouvert ; à droite ce que la grille et la solidification en
+ont fait. Les deux colonnes partagent un cadrage unique et le même déplacement :
+cadrée chacune sur son maillage, la plus petite serait agrandie pour remplir sa
+case, et la planche mentirait sur la seule chose qu'elle prétend montrer.
 
 Le rendu est calculé en Go. Le confier à une page demanderait quelques centaines
 de lignes de JavaScript que les tests n'atteindraient pas, pour la même image ;

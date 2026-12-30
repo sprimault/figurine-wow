@@ -71,7 +71,7 @@ func start() int {
 	flag.BoolVar(&c.noHelmet, "sans-casque", false, "retirer le casque, comme le joueur qui le masque en jeu ; s'inscrit dans la fiche")
 	flag.BoolVar(&c.noCloak, "sans-cape", false, "retirer la cape, comme le joueur qui la masque en jeu ; s'inscrit dans la fiche")
 	flag.BoolVar(&c.noPet, "sans-familier", false, "ne pas poser le familier du chasseur à côté du personnage")
-	flag.BoolVar(&c.preview, "apercu", false, "écrire aussi un PNG de quatre vues à côté du maillage")
+	flag.BoolVar(&c.preview, "apercu", false, "écrire aussi un PNG comparant le modèle et le solide, à côté du maillage")
 	flag.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
 		flag.PrintDefaults()
@@ -178,7 +178,7 @@ func export(fig *figurine.Figure, c config) error {
 	if n := mesh.Prune(float32(c.thickness)); n > 0 {
 		logf("%d éclats plus fins que %.1f mm écartés : l'imprimante ne les rendrait pas", n, c.thickness)
 	}
-	size := mesh.Drop()
+	size, shift := mesh.Drop()
 	f, err := os.OpenFile(c.out, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
@@ -197,7 +197,7 @@ func export(fig *figurine.Figure, c config) error {
 	}
 	if c.preview {
 		png := previewPath(c.out)
-		if err := writePreview(png, mesh); err != nil {
+		if err := writePreview(png, soup, shift, mesh); err != nil {
 			return fmt.Errorf("aperçu : %w", err)
 		}
 		logf("aperçu : %s", png)
