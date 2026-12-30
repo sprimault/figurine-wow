@@ -7,8 +7,8 @@ code.
 
 ```
 nom ─▶ fiche ─▶ identifiants ─▶ modèles posés ─▶ solide ─┬▶ STL
-      blizzard   figurine        m2, figurine     stl    └▶ aperçu
-                 gamedata        gamedata, casc             render
+      blizzard   figurine        m2, figurine     stl    └▶ aperçu, page
+                 gamedata        gamedata, casc             render, viewer
 ```
 
 | Paquet | Rôle | Ne connaît pas |
@@ -20,6 +20,7 @@ nom ─▶ fiche ─▶ identifiants ─▶ modèles posés ─▶ solide ─┬
 | `internal/figurine` | règles d'habillage, assemblage | les archives, l'impression |
 | `internal/stl` | fermeture et écriture du maillage | le jeu |
 | `internal/render` | vues en niveaux de gris d'un maillage | d'où il vient |
+| `internal/viewer` | la page locale et la géométrie qu'elle demande | où elle est servie |
 
 `internal/casc`, `internal/m2`, `internal/stl`, `internal/render` et
 `internal/blizzard` n'importent aucun autre paquet du dépôt.
@@ -253,3 +254,29 @@ cape se verrait percée de part en part.
 
 L'aperçu ne porte ni couleur ni texture. Il montre la géométrie, c'est-à-dire ce
 qui s'imprime, et rien de ce qui est peint.
+
+## La page
+
+`-page` ouvre un serveur sur une adresse locale et attend. La page y montre les
+mêmes deux côtés, mais qu'on manipule : tourner, zoomer, déplacer, les deux
+ensemble et sous le même angle.
+
+**Le dessin est fait par le navigateur**, en WebGL, et c'est la seule part de
+l'outil que les tests n'atteignent pas. Le choix vient d'une mesure : sur le plus
+gros maillage d'essai, six millions sept cent mille triangles, le rastériseur
+réparti sur tous les cœurs tient 152 ms par vue, soit trois images par seconde
+pour les deux côtés — une diapositive, pas un objet qu'on manipule. Le coût est
+dans la géométrie et non dans les pixels, si bien qu'aucun réglage ne le
+rattrape, là où une carte graphique avale ces triangles sans se forcer.
+
+Le serveur ne sert donc que la géométrie, en binaire et telle quelle. Il
+n'ajoute aucun service à ceux que l'outil interroge déjà : il parle à la page
+que l'outil a lui-même écrite, sur la machine où il tourne.
+
+**L'écoute est sur 127.0.0.1**, et le port laissé au système. La page montre le
+personnage de quelqu'un, et rien n'oblige à l'offrir au réseau du logement ou de
+l'entreprise ; un port fixe, lui, se heurterait à ce qui tourne déjà.
+
+Aucune bibliothèque n'est embarquée : les deux nuanceurs tiennent en quelques
+lignes, et une bibliothèque de rendu serait une dépendance de plus à suivre,
+exactement ce que le quatrième invariant écarte.

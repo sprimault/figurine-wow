@@ -63,7 +63,7 @@ func BenchmarkBands(b *testing.B) {
 	for _, bands := range []int{1, 2, 4, 8, 12, 24, 48, 96} {
 		b.Run(strconv.Itoa(bands), func(b *testing.B) {
 			for b.Loop() {
-				frameBands(m, fit(m), View{Yaw: 30, Pitch: 20}, 1200, bands)
+				frameBands(m, Fit(m), View{Yaw: 30, Pitch: 20}, 1200, bands)
 			}
 		})
 	}
@@ -249,7 +249,7 @@ func TestBands(t *testing.T) {
 	m.Triangles = append(m.Triangles, [3]int32{1, 8, 9}, [3]int32{4, 9, 8})
 
 	v := View{Yaw: 23, Pitch: 14}
-	f := fit(m)
+	f := Fit(m)
 	want := frameBands(m, f, v, n, 1)
 	for _, bands := range []int{2, 3, 7, 16, n, 2 * n} {
 		got := frameBands(m, f, v, n, bands)
@@ -341,7 +341,7 @@ func TestBasisOrientation(t *testing.T) {
 		Points:    [][3]float32{{1, 0, 0}, {0, 0, 1}, {0, 1, 0}, {-1, -1, -1}},
 		Triangles: [][3]int32{{0, 1, 2}},
 	}
-	pts := basis(View{}).screen(m.Points, fit(m), 100)
+	pts := basis(View{}).screen(m.Points, Fit(m), 100)
 	if pts[0][0] <= 50 {
 		t.Errorf("+X devrait être à droite du centre, x = %.1f", pts[0][0])
 	}

@@ -25,7 +25,7 @@ func basis(v View) camera {
 	}
 }
 
-// framing est le cadrage d'une ou plusieurs vues : le point autour duquel on
+// Framing est le cadrage d'une ou plusieurs vues : le point autour duquel on
 // tourne, et le rayon qui doit tenir dans l'image.
 //
 // Le rayon vient de la sphère englobante et non de la silhouette. Un cadrage
@@ -36,13 +36,13 @@ func basis(v View) camera {
 // plusieurs maillages. Deux vues d'un même objet — le modèle et le solide qu'on
 // en tire — doivent être à la même échelle, faute de quoi la comparaison ment
 // sur la seule chose qu'elle prétend montrer.
-type framing struct {
-	center [3]float64
-	radius float64
+type Framing struct {
+	Center [3]float64
+	Radius float64
 }
 
-// fit rend le cadrage qui tient tous les maillages donnés.
-func fit(meshes ...Mesh) framing {
+// Fit rend le cadrage qui tient tous les maillages donnés.
+func Fit(meshes ...Mesh) Framing {
 	lo := [3]float64{math.MaxFloat64, math.MaxFloat64, math.MaxFloat64}
 	hi := [3]float64{-math.MaxFloat64, -math.MaxFloat64, -math.MaxFloat64}
 	for _, m := range meshes {
@@ -52,25 +52,25 @@ func fit(meshes ...Mesh) framing {
 			}
 		}
 	}
-	var f framing
+	var f Framing
 	if lo[0] > hi[0] {
-		return framing{radius: 1} // aucun sommet : il n'y a rien à cadrer.
+		return Framing{Radius: 1} // aucun sommet : il n'y a rien à cadrer.
 	}
 	for k := range 3 {
-		f.center[k] = (lo[k] + hi[k]) / 2
+		f.Center[k] = (lo[k] + hi[k]) / 2
 	}
 	for _, m := range meshes {
 		for _, p := range m.Points {
 			var d float64
 			for k := range 3 {
-				e := float64(p[k]) - f.center[k]
+				e := float64(p[k]) - f.Center[k]
 				d += e * e
 			}
-			f.radius = max(f.radius, math.Sqrt(d))
+			f.Radius = max(f.Radius, math.Sqrt(d))
 		}
 	}
-	if f.radius == 0 {
-		f.radius = 1 // un maillage réduit à un point n'a pas d'échelle propre.
+	if f.Radius == 0 {
+		f.Radius = 1 // un maillage réduit à un point n'a pas d'échelle propre.
 	}
 	return f
 }
@@ -80,15 +80,15 @@ func fit(meshes ...Mesh) framing {
 //
 // Les trois axes partagent l'échelle. Autrement la normale d'une face, déduite
 // de ses sommets projetés, serait déformée en profondeur et l'ombrage mentirait.
-func (c camera) screen(points [][3]float32, f framing, n int) [][3]float32 {
-	scale := (1 - 2*margin) * float64(n) / (2 * f.radius)
+func (c camera) screen(points [][3]float32, f Framing, n int) [][3]float32 {
+	scale := (1 - 2*margin) * float64(n) / (2 * f.Radius)
 	half := float64(n) / 2
 	out := make([][3]float32, len(points))
 	for i, p := range points {
 		d := [3]float64{
-			float64(p[0]) - f.center[0],
-			float64(p[1]) - f.center[1],
-			float64(p[2]) - f.center[2],
+			float64(p[0]) - f.Center[0],
+			float64(p[1]) - f.Center[1],
+			float64(p[2]) - f.Center[2],
 		}
 		out[i] = [3]float32{
 			float32(half + dot(d, c.right)*scale),

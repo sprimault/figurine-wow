@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<!--
+Copyright 2026 Stéphane Primault <sprimault@users.noreply.github.com>
+SPDX-License-Identifier: Apache-2.0
+
+Les deux vues partagent une seule caméra : tourner, zoomer ou déplacer agit sur
+les deux à la fois, sans quoi la comparaison ne porterait sur rien.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>figurine-wow</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #181818; color: #bbb;
+               font: 13px system-ui, sans-serif; overflow: hidden; }
+  #vues { display: flex; height: 100%; }
+  .cote { flex: 1; position: relative; }
+  .cote + .cote { border-left: 1px solid #333; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .nom { position: absolute; top: 8px; left: 12px; pointer-events: none; }
+  #etat { position: absolute; bottom: 8px; left: 12px; pointer-events: none; }
+  #aide { position: absolute; bottom: 8px; right: 12px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="vues">
+  <div class="cote"><canvas id="modele"></canvas><div class="nom">modèle assemblé</div></div>
+  <div class="cote"><canvas id="solide"></canvas><div class="nom">solide imprimé</div></div>
+</div>
+<div id="etat">chargement…</div>
+<div id="aide">glisser : tourner · molette : zoomer · clic droit : déplacer</div>
+<script>
+"use strict";
+
+// La caméra est unique et partagée. L'orthographique est la même projection que
+// la planche PNG : on compare des proportions, qu'une perspective fausserait.
+const cam = { yaw: 90, pitch: 0, zoom: 1, panX: 0, panY: 0 };
+let centre = [0, 0, 0], rayon = 1, besoin = true;
+
+const VERTEX = `#version 300 es
+in vec3 position;
+uniform mat4 vue, projection;
+out vec3 versOeil;
+void main() {
+  vec4 p = vue * vec4(position, 1.0);
+  versOeil = p.xyz;
+  gl_Position = projection * p;
+}`;
+
+// La normale vient des dérivées d'écran : le maillage n'a donc pas à en porter,
+// ce qui épargne autant d'octets qu'il y a de sommets. Sa valeur absolue, comme
+// dans le rastériseur — le modèle assemblé est fait de surfaces ouvertes dont on
+// voit l'envers, et l'écarter percerait une cape de part en part.
+const FRAGMENT = `#version 300 es
+precision highp float;
+in vec3 versOeil;
+out vec4 couleur;
+const vec3 lumiere = normalize(vec3(-0.4, 0.5, 0.8));
+void main() {
+  vec3 n = normalize(cross(dFdx(versOeil), dFdy(versOeil)));
+  float g = 0.188 + 0.753 * abs(dot(n, lumiere));
+  couleur = vec4(vec3(g), 1.0);
+}`;
+
+function compiler(gl, type, source) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, source);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+
+function programme(gl) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compiler(gl, gl.VERTEX_SHADER, VERTEX));
+  gl.attachShader(p, compiler(gl, gl.FRAGMENT_SHADER, FRAGMENT));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+
+// vue tourne autour du centre de la figurine, puis déplace le regard. Les deux
+// angles suivent la convention du rastériseur : Z est la verticale, et à lacet
+// nul le regard suit +Y.
+function matriceVue() {
+  const a = cam.yaw * Math.PI / 180, b = cam.pitch * Math.PI / 180;
+  const sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b);
+  const droite = [ca, sa, 0];
+  const haut = [-sa * sb, ca * sb, cb];
+  const fond = [-sa * cb, ca * cb, -sb];
+  const d = (v) => -(v[0] * centre[0] + v[1] * centre[1] + v[2] * centre[2]);
+  return new Float32Array([
+    droite[0], haut[0], fond[0], 0,
+    droite[1], haut[1], fond[1], 0,
+    droite[2], haut[2], fond[2], 0,
+    d(droite) + cam.panX, d(haut) + cam.panY, d(fond), 1,
+  ]);
+}
+
+function matriceProjection(aspect) {
+  const r = rayon / cam.zoom;
+  const x = r * Math.max(aspect, 1), y = r * Math.max(1 / aspect, 1);
+  // La profondeur est large et symétrique : la caméra est à l'infini, et rien
+  // ne doit être coupé quelle que soit la rotation. Son signe suit celui de la
+  // vue, qui croît vers le fond — l'inverser garderait la surface la plus
+  // lointaine, et montrerait le dos d'un personnage regardé de face.
+  const f = 4 * rayon;
+  return new Float32Array([
+    1 / x, 0, 0, 0,
+    0, 1 / y, 0, 0,
+    0, 0, 1 / f, 0,
+    0, 0, 0, 1,
+  ]);
+}
+
+function vue(canvas, maillage) {
+  const gl = canvas.getContext("webgl2", { antialias: true });
+  if (!gl) throw new Error("WebGL2 n'est pas disponible");
+  const prog = programme(gl);
+  const sommets = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, sommets);
+  gl.bufferData(gl.ARRAY_BUFFER, maillage.points, gl.STATIC_DRAW);
+  const place = gl.getAttribLocation(prog, "position");
+  gl.enableVertexAttribArray(place);
+  gl.vertexAttribPointer(place, 3, gl.FLOAT, false, 0, 0);
+  const indices = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, maillage.indices, gl.STATIC_DRAW);
+  gl.enable(gl.DEPTH_TEST);
+  gl.clearColor(0.094, 0.094, 0.094, 1);
+
+  const uVue = gl.getUniformLocation(prog, "vue");
+  const uProj = gl.getUniformLocation(prog, "projection");
+  return () => {
+    const l = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== l || canvas.height !== h) { canvas.width = l; canvas.height = h; }
+    gl.viewport(0, 0, l, h);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(uVue, false, matriceVue());
+    gl.uniformMatrix4fv(uProj, false, matriceProjection(l / h));
+    gl.drawElements(gl.TRIANGLES, maillage.indices.length, gl.UNSIGNED_INT, 0);
+  };
+}
+
+async function charger(cote) {
+  const tampon = await (await fetch("geometrie?cote=" + cote)).arrayBuffer();
+  const tete = new Uint32Array(tampon, 0, 2);
+  const nb = tete[0], nt = tete[1];
+  return {
+    points: new Float32Array(tampon, 8, nb * 3),
+    indices: new Uint32Array(tampon, 8 + nb * 12, nt * 3),
+  };
+}
+
+function souris(dessiner) {
+  let x = 0, y = 0, bouton = -1;
+  addEventListener("contextmenu", (e) => e.preventDefault());
+  addEventListener("mousedown", (e) => { bouton = e.button; x = e.clientX; y = e.clientY; });
+  addEventListener("mouseup", () => { bouton = -1; });
+  addEventListener("mousemove", (e) => {
+    if (bouton < 0) return;
+    const dx = e.clientX - x, dy = e.clientY - y;
+    x = e.clientX; y = e.clientY;
+    if (bouton === 0) {
+      cam.yaw += dx * 0.4;
+      cam.pitch = Math.max(-89, Math.min(89, cam.pitch + dy * 0.4));
+    } else {
+      // Le déplacement suit la souris : un pixel d'écran vaut d'autant moins de
+      // millimètres que le zoom est fort.
+      const parPixel = 2 * rayon / cam.zoom / innerHeight;
+      cam.panX -= dx * parPixel;
+      cam.panY += dy * parPixel;
+    }
+    besoin = true;
+  });
+  addEventListener("wheel", (e) => {
+    e.preventDefault();
+    cam.zoom = Math.max(0.2, Math.min(40, cam.zoom * Math.exp(-e.deltaY * 0.001)));
+    besoin = true;
+  }, { passive: false });
+  addEventListener("resize", () => { besoin = true; });
+  (function boucle() {
+    if (besoin) { besoin = false; dessiner(); }
+    requestAnimationFrame(boucle);
+  })();
+}
+
+(async () => {
+  const etat = document.getElementById("etat");
+  try {
+    const info = await (await fetch("figurine")).json();
+    centre = info.centre;
+    rayon = info.rayon;
+    document.title = info.nom + " — figurine-wow";
+    const [modele, solide] = await Promise.all([charger("modele"), charger("solide")]);
+    const vues = [
+      vue(document.getElementById("modele"), modele),
+      vue(document.getElementById("solide"), solide),
+    ];
+    const [l, p, h] = info.dimension;
+    const [assembles, fermes] = info.triangles;
+    etat.textContent = `${l.toFixed(0)} × ${p.toFixed(0)} × ${h.toFixed(0)} mm — `
+      + `${assembles.toLocaleString("fr")} triangles assemblés, `
+      + `${fermes.toLocaleString("fr")} après la grille`;
+    souris(() => vues.forEach((d) => d()));
+  } catch (e) {
+    etat.textContent = "erreur : " + e.message;
+  }
+})();
+</script>
+</body>
+</html>

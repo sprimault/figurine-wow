@@ -54,7 +54,7 @@ var light = unit([3]float32{-0.4, -0.5, -0.8})
 // Render dessine le maillage sous un angle, dans une image carrée de size
 // pixels de côté.
 func Render(m Mesh, v View, size int) *image.Gray {
-	return shrink(frame(m, fit(m), v, size*sample))
+	return shrink(frame(m, Fit(m), v, size*sample))
 }
 
 // Compare assemble une planche de deux colonnes : left à gauche, right à
@@ -72,7 +72,7 @@ func Render(m Mesh, v View, size int) *image.Gray {
 // demande de connaître d'où vient le maillage, et ce paquet l'ignore.
 func Compare(left, right Mesh, from View, size int) *image.Gray {
 	out := image.NewGray(image.Rect(0, 0, size*2, size*4))
-	shared := fit(left, right)
+	shared := Fit(left, right)
 	for row, quarter := range [4]float64{0, 90, 180, 270} {
 		v := View{Yaw: from.Yaw + quarter, Pitch: from.Pitch}
 		for col, m := range [2]Mesh{left, right} {
@@ -85,7 +85,7 @@ func Compare(left, right Mesh, from View, size int) *image.Gray {
 }
 
 // frame dessine une vue à la résolution de travail, avant réduction.
-func frame(m Mesh, f framing, v View, n int) *image.Gray {
+func frame(m Mesh, f Framing, v View, n int) *image.Gray {
 	return frameBands(m, f, v, n, runtime.NumCPU())
 }
 
@@ -101,7 +101,7 @@ func frame(m Mesh, f framing, v View, n int) *image.Gray {
 //
 // Le nombre de bandes est un paramètre pour que les tests puissent confronter
 // le découpage au rendu d'un seul tenant.
-func frameBands(m Mesh, f framing, v View, n, bands int) *image.Gray {
+func frameBands(m Mesh, f Framing, v View, n, bands int) *image.Gray {
 	img := image.NewGray(image.Rect(0, 0, n, n))
 	for i := range img.Pix {
 		img.Pix[i] = background

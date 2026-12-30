@@ -63,6 +63,11 @@ modèle assemblé et le solide qu'on imprime, sous quatre angles — la face, le
 deux profils, le dos. Ce que l'impression coûte en détail s'y lit sans ouvrir de
 trancheur. Elle montre la géométrie seule, ni couleur ni texture.
 
+`-page` montre les deux mêmes côtés, mais qu'on manipule : l'outil ouvre un
+serveur sur une adresse locale, affiche son URL et attend `Ctrl+C`. La page fait
+tourner, zoomer et déplacer les deux ensemble, au même angle. Elle n'écoute que
+sur `127.0.0.1`.
+
 Le client ne sert qu'à lire le personnage : `-depuis` rejoue toute la chaîne sans
 lui et sans réseau. Il n'est lié à aucun compte de jeu, et donne accès à tout
 personnage que l'API publie — pas seulement aux vôtres.
@@ -79,6 +84,7 @@ personnage que l'API publie — pas seulement aux vôtres.
 | `-sans-cape` | | retirer la cape |
 | `-sans-familier` | | ne pas poser le familier du chasseur |
 | `-apercu` | | écrire aussi un PNG comparant le modèle et le solide |
+| `-page` | | ouvrir une page locale où les deux tournent ensemble |
 | `-installation` | `auto` | dossier de World of Warcraft ; `""` pour s'en passer |
 | `-sortie` | `characters/` | fichier STL à écrire |
 | `-depuis` | | reprendre une fiche enregistrée |
