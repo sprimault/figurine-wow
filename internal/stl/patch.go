@@ -16,6 +16,12 @@ import "math"
 type Facet struct {
 	Points  [3]Point
 	Normals [3]Point
+	// UV situe chaque sommet sur la carte de relief. Sans Relief, il n'est
+	// pas lu.
+	UV [3][2]float64
+	// Relief creuse la facette d'après son image. Nil laisse la surface
+	// lisse, ce qui est le cas de toute pièce dont la texture manque.
+	Relief *Height
 }
 
 // patch est le carreau de Bézier cubique qui passe par les trois sommets d'une
@@ -37,6 +43,13 @@ type patch struct {
 	p021, p012       Point
 	p102, p201       Point
 	p111             Point
+	// Les normales et les coordonnées de texture des trois sommets, et la
+	// carte à y lire. Le carreau les porte parce que c'est lui qu'on
+	// subdivise : le relief se creuse sur les points du découpage, et non
+	// sur les trois sommets d'origine, bien trop écartés pour le rendre.
+	normals [3]Point
+	uv      [3][2]float64
+	relief  *Height
 }
 
 // curve construit le carreau d'une facette.
@@ -96,7 +109,37 @@ func curve(f Facet) patch {
 		corner[k] = (a[k] + b[k] + c[k]) / 3
 		q.p111[k] = edge[k] + (edge[k]-corner[k])/2
 	}
+	q.normals, q.uv, q.relief = f.Normals, f.UV, f.Relief
 	return q
+}
+
+// sink creuse un point du découpage d'après le relief lu à ses coordonnées de
+// texture, le long de la normale interpolée.
+//
+// Le déplacement est toujours négatif : au plus l'amplitude, au moins rien. Une
+// gravure enlève de la matière là où l'image est sombre, et la surface d'un
+// motif clair reste exactement où le modèle la met.
+func (q *patch) sink(p Point, u, v, w, amp float64) Point {
+	var uv [2]float64
+	for k := range 2 {
+		uv[k] = u*q.uv[0][k] + v*q.uv[1][k] + w*q.uv[2][k]
+	}
+	d := amp * (1 - q.relief.at(uv[0], uv[1]))
+	if d <= 0 {
+		return p
+	}
+	var n Point
+	for k := range 3 {
+		n[k] = u*q.normals[0][k] + v*q.normals[1][k] + w*q.normals[2][k]
+	}
+	l := math.Sqrt(dot(n, n))
+	if l == 0 {
+		return p
+	}
+	for k := range 3 {
+		p[k] -= d * n[k] / l
+	}
+	return p
 }
 
 // at évalue le carreau en coordonnées barycentriques. Les trois sommets
@@ -179,14 +222,19 @@ const maxSteps = 16
 // segments par arête. Elles ne sont pas cousues à celles des carreaux voisins,
 // et n'ont pas à l'être : ce qui est échantillonné ici est une distance, et le
 // maillage fermé sort de la grille, pas de ces facettes.
-func (q *patch) each(n int, visit func([3]Point)) {
+func (q *patch) each(n int, amp float64, visit func([3]Point)) {
 	f := 1 / float64(n)
+	carve := amp > 0 && q.relief != nil
 	// grid rend le point de la rangée i, colonne j, dans le découpage
 	// régulier du triangle barycentrique.
 	grid := func(i, j int) Point {
 		v := float64(j) * f
 		w := float64(i-j) * f
-		return q.at(1-v-w, v, w)
+		p := q.at(1-v-w, v, w)
+		if carve {
+			p = q.sink(p, 1-v-w, v, w, amp)
+		}
+		return p
 	}
 	for i := range n {
 		for j := 0; j <= i; j++ {

@@ -66,6 +66,13 @@ reste en français : il n'est jamais publié.
   L'alpha d'une texture y taillait toujours la surface, alors que son mode de
   fusion le fait ignorer ; le mode est désormais lu. Le maillage n'en dépend
   pas.
+- Le relief des textures est gravé dans le maillage. Le modèle du jeu est
+  lisse : le rivet et le joint de plaque sont peints. La surface se creuse là
+  où l'image est plus sombre que son voisinage, sans jamais ajouter de
+  matière, donc sans support à poser. `-relief` règle la profondeur. Ce qui est
+  plus fin qu'une cellule de la grille ne passe pas.
+- L'épaisseur minimale des parois passe de 0,8 à 1,5 mm, pour qu'une gravure
+  visible tienne dedans.
 - La peau du personnage est composée. Elle n'existe nulle part telle quelle :
   le jeu l'assemble à partir de la carnation, du visage, de la pilosité et
   d'une couche par pièce portée. Les pièces sans modèle propre — plastron,
@@ -161,6 +168,13 @@ reste en français : il n'est jamais publié.
 - Cut-outs let the background show through equipment in the preview. A
   texture's alpha always carved the surface there, while its blend mode makes
   it irrelevant; the mode is now read. The mesh does not depend on it.
+- The textures' relief is engraved into the mesh. The game's model is smooth:
+  the rivet and the plate seam are painted. The surface sinks where the image
+  is darker than its surroundings, never adding matter, so no support to
+  place. `-relief` sets the depth. Anything finer than a grid cell does not
+  make it.
+- Minimum wall thickness goes from 0.8 to 1.5 mm, so that a visible engraving
+  fits within it.
 - The character's skin is composed. It exists nowhere as such: the game
   assembles it from skin tone, face, hair and one layer per worn piece. On a
   Pieces with no model of their own — chest, legs, boots, gloves — are painted

@@ -18,6 +18,7 @@ type Params struct {
 	Voxel     float64 // pas d'échantillonnage, en mm
 	Thickness float64 // épaisseur minimale des parois, en mm
 	Seal      float64 // rayon de comblage des creux, en mm
+	Relief    float64 // profondeur maximale de la gravure, en mm
 }
 
 // maxCells borne la mémoire de travail à un peu plus d'un gigaoctet.
@@ -97,7 +98,7 @@ func newGrid(facets []Facet, p Params) (*grid, error) {
 	// temps sans changer le maillage qui en sort.
 	for i := range patches {
 		q := &patches[i]
-		q.each(q.steps(p.Voxel/4), g.stamp)
+		q.each(q.steps(p.Voxel/4), p.Relief, g.stamp)
 	}
 	g.flood()
 	g.seal(p.Seal)
