@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"image"
 	"image/png"
 	"maps"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/sprimault/figurine-wow/internal/gamedata"
 	"github.com/sprimault/figurine-wow/internal/m2"
 	"github.com/sprimault/figurine-wow/internal/render"
+	"github.com/sprimault/figurine-wow/internal/skin"
 	"github.com/sprimault/figurine-wow/internal/viewer"
 )
 
@@ -29,7 +31,77 @@ type paintbox struct {
 	ctx    context.Context
 	src    *gamedata.Source
 	rank   map[int]int
+	skins  map[int]int // nature de texture → rang de sa peau composée
 	images [][]byte
+}
+
+// decode lit un .blp du jeu, ou rend nil en disant pourquoi.
+func (p *paintbox) decode(id int) *image.NRGBA {
+	raw, err := p.src.File(p.ctx, id)
+	if err != nil {
+		logf("texture %d illisible : %v ; la surface reste sans couleur", id, err)
+		return nil
+	}
+	img, err := blp.Decode(raw)
+	if err != nil {
+		logf("texture %d : %v ; la surface reste sans couleur", id, err)
+		return nil
+	}
+	return img
+}
+
+// add encode une image et rend son rang, ou -1 si l'encodage échoue.
+func (p *paintbox) add(img *image.NRGBA) int {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		logf("image : %v ; la surface reste sans couleur", err)
+		return -1
+	}
+	p.images = append(p.images, buf.Bytes())
+	return len(p.images) - 1
+}
+
+// skinOf fabrique l'image d'une nature que le modèle ne porte pas, en empilant
+// les calques que l'habillage a trouvés, et rend son rang.
+//
+// Le résultat est mémorisé par nature : une dizaine de surfaces réclament la
+// même peau, et la composer à chaque fois coûterait autant de décodages d'une
+// toile de deux millions de pixels.
+func (p *paintbox) skinOf(fig *figurine.Figure, kind int) int {
+	if r, ok := p.skins[kind]; ok {
+		return r
+	}
+	p.skins[kind] = -1
+	layers := make([]skin.Layer, 0, len(fig.Skin[kind]))
+	for _, l := range fig.Skin[kind] {
+		img := p.decode(l.File)
+		if img == nil {
+			return -1
+		}
+		layers = append(layers, skin.Layer{Image: img, Region: l.Region, Blend: l.Blend})
+	}
+	img, skipped, err := skin.Compose(fig.Canvas[0], fig.Canvas[1], layers)
+	if err != nil {
+		logf("%s : %v ; la surface reste sans couleur", kindName(kind), err)
+		return -1
+	}
+	if n := skippedCount(fig.Skin[kind]); n > 0 {
+		logf("%s : %d des %d calques écartés, le mode de fusion %v n'étant pas traité",
+			kindName(kind), n, len(layers), skipped)
+	}
+	p.skins[kind] = p.add(img)
+	return p.skins[kind]
+}
+
+// skippedCount compte les calques dont le mode de fusion n'est pas traité.
+func skippedCount(layers []figurine.SkinLayer) int {
+	n := 0
+	for _, l := range layers {
+		if l.Blend != skin.Blit {
+			n++
+		}
+	}
+	return n
 }
 
 // at rend le rang de l'image d'un fichier, ou -1 quand elle manque.
@@ -42,23 +114,11 @@ func (p *paintbox) at(id int) int {
 		return r
 	}
 	p.rank[id] = -1
-	raw, err := p.src.File(p.ctx, id)
-	if err != nil {
-		logf("texture %d illisible : %v ; la surface reste sans couleur", id, err)
+	img := p.decode(id)
+	if img == nil {
 		return -1
 	}
-	img, err := blp.Decode(raw)
-	if err != nil {
-		logf("texture %d : %v ; la surface reste sans couleur", id, err)
-		return -1
-	}
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		logf("texture %d : %v ; la surface reste sans couleur", id, err)
-		return -1
-	}
-	p.rank[id] = len(p.images)
-	p.images = append(p.images, buf.Bytes())
+	p.rank[id] = p.add(img)
 	return p.rank[id]
 }
 
@@ -72,7 +132,7 @@ func (p *paintbox) at(id int) int {
 // parcours qu'il économise. Ils ne le seraient d'ailleurs pas tous, deux
 // triangles voisins pouvant tomber sur des coins opposés de l'image.
 func surfaces(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, scale float64, shift [3]float32) ([]viewer.Surface, [][]byte) {
-	box := &paintbox{ctx: ctx, src: src, rank: map[int]int{}}
+	box := &paintbox{ctx: ctx, src: src, rank: map[int]int{}, skins: map[int]int{}}
 	out := make([]viewer.Surface, 0, len(fig.Surfaces))
 	for _, s := range fig.Surfaces {
 		v := viewer.Surface{Image: -1}
@@ -80,8 +140,11 @@ func surfaces(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, s
 		// d'équipement ou de créature garde la sienne, et c'est l'habillage
 		// qui lui a trouvé un fichier. Ce qui reste sans identifiant attend
 		// une image que le jeu compose.
-		if s.Texture.FileID != 0 {
+		switch {
+		case s.Texture.FileID != 0:
 			v.Image = box.at(s.Texture.FileID)
+		case len(fig.Skin[s.Texture.Kind]) > 0:
+			v.Image = box.skinOf(fig, s.Texture.Kind)
 		}
 		v.Mesh.Points = make([][3]float32, 0, 3*len(s.Triangles))
 		v.UV = make([][2]float32, 0, 3*len(s.Triangles))

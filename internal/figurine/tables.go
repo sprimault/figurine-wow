@@ -75,9 +75,13 @@ type lookup struct {
 	helmRaces    []int
 	fallbackRace int // la race déclarée dans la fiche, 0 si aucune
 
-	geosets map[int]map[int]bool // groupe → valeurs choisies
-	skinned []skinned
-	items   []wornItem
+	geosets   map[int]map[int]bool // groupe → valeurs choisies
+	skinned   []skinned
+	items     []wornItem
+	chosen    map[int]bool        // réglages retenus, pour la peau
+	materials map[int]bool        // matières de personnalisation retenues
+	skin      map[int][]SkinLayer // nature de texture → ses calques
+	canvas    [2]int              // la toile sur laquelle ils se posent
 
 	files      map[int][]int // ressource de modèle → fichiers
 	textures   map[int]int   // ressource de texture → fichier
@@ -98,7 +102,10 @@ func set(ids ...int) map[int]bool {
 // resolve traduit la fiche du personnage en identifiants de modèles et de
 // sections.
 func resolve(ctx context.Context, src *gamedata.Source, ch *blizzard.Character) (*lookup, error) {
-	l := &lookup{geosets: map[int]map[int]bool{}, files: map[int][]int{}, textures: map[int]int{}, components: map[int]component{}}
+	l := &lookup{
+		geosets: map[int]map[int]bool{}, files: map[int][]int{}, textures: map[int]int{},
+		components: map[int]component{}, materials: map[int]bool{}, skin: map[int][]SkinLayer{},
+	}
 	if err := l.resolveBody(ctx, src, ch); err != nil {
 		return nil, err
 	}
@@ -116,7 +123,16 @@ func resolve(ctx context.Context, src *gamedata.Source, ch *blizzard.Character) 
 			src.Log("familier ignoré : %v", err)
 		}
 	}
-	return l, l.resolveFiles(ctx, src, ch)
+	if err := l.resolveFiles(ctx, src, ch); err != nil {
+		return nil, err
+	}
+	// La peau vient après les fichiers : elle emprunte la même résolution des
+	// ressources de texture. Son absence laisse le corps sans image et
+	// n'arrête rien — ce qui s'imprime n'en dépend pas.
+	if err := l.resolveSkin(ctx, src); err != nil {
+		src.Log("peau du personnage ignorée : %v", err)
+	}
+	return l, nil
 }
 
 // sexOf rend l'indice de sexe des tables.
@@ -224,6 +240,10 @@ func (l *lookup) resolveChoices(ctx context.Context, src *gamedata.Source, ch *b
 			chosen[c.Choice], labels[c.Choice] = true, c.Label
 		}
 	}
+	// La peau relit la même table pour une autre colonne, et elle le fait à
+	// part : une édition qui ne la porte pas doit coûter la couleur du corps,
+	// pas la figurine.
+	l.chosen = chosen
 
 	geosets, models, bodies := map[int]bool{}, map[int]bool{}, map[int]bool{}
 	modelLabels := map[int]string{}

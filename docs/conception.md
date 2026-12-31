@@ -373,13 +373,38 @@ La figurine se découpe donc en **surfaces**, une par section de modèle, chacun
 avec son image. C'est le découpage que le jeu impose, et aussi celui qu'attend
 une carte graphique : un appel de dessin par image.
 
-Deux sources sont résolues : la texture d'équipement, par la ressource que
-l'affichage de l'objet désigne, et les trois peaux de créature, par les
-variations de son affichage. **La peau du personnage ne l'est pas** : elle
-n'existe nulle part telle quelle, le jeu l'assemble à partir de la carnation,
-du visage, de la pilosité et d'une couche par pièce portée. Les surfaces qui
-l'attendent sortent sans couleur, et le journal les compte par nature — une
-image absente parce qu'elle reste à composer n'est pas une lecture qui a échoué.
+La texture d'équipement vient de la ressource que l'affichage de l'objet
+désigne, les trois peaux de créature des variations de son affichage.
+
+**La peau du personnage, elle, n'existe nulle part telle quelle** : le jeu
+l'assemble à l'affichage. Le modèle donne une disposition, la disposition donne
+une toile et les rectangles qui la découpent — le torse, la tête, un bras —, les
+réglages du personnage donnent des matières, et chaque matière mène à un
+fichier. Une table dit enfin dans quel ordre poser tout cela, et sur quelle
+région.
+
+Le découpage sépare la recette de sa réalisation. `internal/figurine` dit ce que
+le personnage réclame : par nature de texture, la liste des calques avec leur
+fichier, leur région et leur mode. La commande, qui décode déjà les `.blp`, les
+empile par `internal/skin`. Faire composer l'habillage l'obligerait à manipuler
+des pixels, ce qui n'est pas son objet.
+
+**Un seul mode de fusion est traité, le report simple.** Les autres existent,
+pour des effets de teinte dont aucune source ne publie la sémantique. Un calque
+d'un mode inconnu est écarté et le journal le dit, plutôt que d'être approché :
+une teinte devinée ne se distingue pas d'une teinte juste. Mais écarter un
+calque n'est pas refuser la pile — le corps garde sa carnation quand son visage
+manque, ce qui vaut mieux qu'un corps blanc.
+
+**Une pièce portée peint souvent sur le corps lui-même.** Un plastron, un
+pantalon, une botte n'ont aucun modèle : ils empruntent la forme du corps et
+n'existent que par ce qu'ils y posent. Leurs calques viennent s'ajouter aux
+autres, dans l'ordre des emplacements — une chemise sous un plastron, un
+plastron sous des bracelets, une cape après tout le reste. Cet ordre ne se
+déduit d'aucune table : c'est une règle du jeu, et elle est écrite comme telle.
+
+Sans eux le personnage sortirait en sous-vêtements, ce qui se lirait comme un
+défaut là où un corps sans couleur se lit comme une absence.
 
 Une texture illisible n'arrête rien non plus : la surface sort sans couleur et
 le manque se dit. Ce qui s'imprime ne dépend d'aucune image.

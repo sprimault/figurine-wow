@@ -46,6 +46,12 @@ type Figure struct {
 	Surfaces []Surface
 	// Hauteur du corps seul, casque et armes exclus.
 	BodyMin, BodyMax float64
+	// Skin donne, par nature de texture, les calques à empiler pour fabriquer
+	// l'image que le modèle réclame sans la porter. Canvas est la toile sur
+	// laquelle ils se posent. Les deux sont vides quand l'édition ne publie pas
+	// les tables qu'il faut.
+	Skin   map[int][]SkinLayer
+	Canvas [2]int
 }
 
 // Count rend le nombre de triangles de la figurine entière.
@@ -193,8 +199,9 @@ func Build(ctx context.Context, src *gamedata.Source, ch *blizzard.Character, op
 		return nil, err
 	}
 	a := &assembler{
-		lookup: l, sex: sexOf(ch), class: ch.Class, log: src.Log, figure: &Figure{},
-		load: func(id int) ([]byte, error) { return src.File(ctx, id) },
+		lookup: l, sex: sexOf(ch), class: ch.Class, log: src.Log,
+		figure: &Figure{Skin: l.skin, Canvas: l.canvas},
+		load:   func(id int) ([]byte, error) { return src.File(ctx, id) },
 	}
 	if err := a.addBody(); err != nil {
 		return nil, err

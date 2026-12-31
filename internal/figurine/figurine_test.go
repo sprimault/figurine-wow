@@ -18,6 +18,7 @@ import (
 	"github.com/sprimault/figurine-wow/internal/blizzard"
 	"github.com/sprimault/figurine-wow/internal/gamedata"
 	"github.com/sprimault/figurine-wow/internal/m2"
+	"github.com/sprimault/figurine-wow/internal/skin"
 )
 
 // Fabrique de fichiers M2 : chaque section est un triangle posé à la hauteur
@@ -247,18 +248,24 @@ var tables = map[string]string{
 	// repli déclaré : c'est la forme qu'une édition prend quand elle ajoute une
 	// race, et celle qui laisse ses objets sans modèle.
 	"ChrRaceXChrModel": "ID,ChrRacesID,ChrModelID,Sex\n3,2,3,0\n4,2,4,1\n5,96,5,0\n",
-	"ChrModel":         "ID,DisplayID,ModelFallbackChrModelID,HelmVisFallbackChrModelID\n3,51894,0,0\n4,51895,0,0\n5,51894,0,0\n",
+	"ChrModel": "ID,DisplayID,ModelFallbackChrModelID,HelmVisFallbackChrModelID,CharComponentTextureLayoutID\n" +
+		"3,51894,0,0,7\n4,51895,0,0,7\n5,51894,0,0,7\n",
 	// Le familier d'essai : l'échelle 2 de l'affichage est un leurre, seules
 	// comptent celles du modèle, 1,5 × (0 valant 1).
 	"CreatureDisplayInfo": "ID,ModelID,CreatureModelScale," +
 		"TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2\n" +
 		"51894,6838,1,0,0,0\n60000,6900,2,9100,0,0\n",
-	"CreatureModelData":       "ID,FileDataID,ModelScale,TamedPetBaseScale\n6838,1000,1,1\n6900,3100,1.5,0\n",
-	"ChrCustomizationOption":  "Name_lang,ID,ChrModelID\n\"Face, jaw\",19,3\nHair,20,3\nHair,90,4\n",
-	"ChrCustomizationElement": "ID,ChrCustomizationChoiceID,RelatedChrCustomizationChoiceID,ChrCustomizationGeosetID,ChrCustomizationSkinnedModelID,ChrCustomizationCondModelID\n1,400,0,80,0,0\n2,401,0,81,0,0\n3,402,0,82,0,0\n4,900,0,83,0,0\n",
-	"ChrCustomizationGeoset":  "ID,GeosetType,GeosetID\n80,0,5\n81,0,6\n82,1,3\n83,1,4\n",
-	"ItemModifiedAppearance":  "ID,ItemID,ItemAppearanceModifierID,ItemAppearanceID\n1,10,0,100\n2,11,0,101\n3,11,3,102\n4,12,0,103\n5,13,0,104\n6,14,0,105\n7,15,0,106\n8,16,0,107\n9,17,0,108\n10,18,0,109\n11,19,0,110\n12,20,0,111\n",
-	"ItemAppearance":          "ID,ItemDisplayInfoID\n100,500\n101,501\n102,502\n103,503\n104,504\n105,505\n106,506\n107,507\n108,508\n109,509\n110,510\n111,511\n",
+	"CreatureModelData":      "ID,FileDataID,ModelScale,TamedPetBaseScale\n6838,1000,1,1\n6900,3100,1.5,0\n",
+	"ChrCustomizationOption": "Name_lang,ID,ChrModelID\n\"Face, jaw\",19,3\nHair,20,3\nHair,90,4\n",
+	"ChrCustomizationElement": "ID,ChrCustomizationChoiceID,RelatedChrCustomizationChoiceID," +
+		"ChrCustomizationGeosetID,ChrCustomizationSkinnedModelID,ChrCustomizationCondModelID,ChrCustomizationMaterialID\n" +
+		"1,400,0,80,0,0,0\n2,401,0,81,0,0,0\n3,402,0,82,0,0,0\n4,900,0,83,0,0,0\n" +
+		// Deux matières : la carnation, posée sur toute la toile, et un
+		// visage qui ne vise qu'une région.
+		"5,400,0,0,0,0,7000\n6,402,0,0,0,0,7001\n",
+	"ChrCustomizationGeoset": "ID,GeosetType,GeosetID\n80,0,5\n81,0,6\n82,1,3\n83,1,4\n",
+	"ItemModifiedAppearance": "ID,ItemID,ItemAppearanceModifierID,ItemAppearanceID\n1,10,0,100\n2,11,0,101\n3,11,3,102\n4,12,0,103\n5,13,0,104\n6,14,0,105\n7,15,0,106\n8,16,0,107\n9,17,0,108\n10,18,0,109\n11,19,0,110\n12,20,0,111\n",
+	"ItemAppearance":         "ID,ItemDisplayInfoID\n100,500\n101,501\n102,502\n103,503\n104,504\n105,505\n106,506\n107,507\n108,508\n109,509\n110,510\n111,511\n",
 	// Les épaulières portent la ressource de texture 90, l'épée la 91 — dont
 	// une seule mène à un fichier, pour que les deux cas se distinguent.
 	"ItemDisplayInfo": itemHeader +
@@ -277,7 +284,22 @@ var tables = map[string]string{
 	// La ressource 91 n'y figure pas : une texture introuvable laisse la pièce
 	// sans couleur sans rien interrompre. Le rang d'emploi 1 est un effet, que
 	// la figurine n'imprime pas.
-	"TextureFileData": "FileDataID,MaterialResourcesID,UsageType\n9000,90,0\n9001,90,1\n",
+	"TextureFileData": "FileDataID,MaterialResourcesID,UsageType\n9000,90,0\n9001,90,1\n" +
+		"9500,950,0\n9501,951,0\n9502,952,0\n9503,953,0\n",
+	"ChrCustomizationMaterial": "ID,ChrModelTextureTargetID,MaterialResourcesID\n7000,1,950\n7001,2,951\n",
+	// Le plastron (affichage 501) et les bracelets (510) peignent sur la
+	// section 5. Les bracelets passent par-dessus : la table les donne dans
+	// l'ordre inverse, pour qu'un tri absent se voie.
+	"ItemDisplayInfoMaterialRes": "ItemDisplayInfoID,MaterialResourcesID,ComponentSection\n" +
+		"510,953,5\n501,952,5\n",
+	"CharComponentTextureLayouts":  "ID,Width,Height\n7,128,64\n",
+	"CharComponentTextureSections": "CharComponentTextureLayoutID,SectionType,X,Y,Width,Height\n7,5,0,0,32,16\n",
+	// La carnation couvre la toile, le visage ne vise que la section 5
+	// — bit 5, soit 0x20. L'ordre des lignes inverse celui des calques,
+	// pour qu'un tri absent se voie.
+	"ChrModelTextureLayer": "CharComponentTextureLayoutsID,TextureType,Layer,BlendMode," +
+		"ChrModelTextureTargetID_0,TextureSectionTypeBitMask\n" +
+		"7,1,1,1,2,32\n7,1,0,1,1,-1\n",
 	// Les objets 19 et 20 sont les deux armes à distance : un arc, qui se tient
 	// de la main gauche, et une arme à feu, qui se tient de la droite.
 	"Item":                   "ID,InventoryType\n10,1\n11,20\n12,3\n13,21\n14,14\n15,6\n16,16\n17,6\n18,6\n19,15\n20,26\n",
@@ -780,6 +802,49 @@ func TestSurfaceWithoutTextureSaysSo(t *testing.T) {
 	}
 	if got := f.Surfaces[1].Texture; got.Kind != m2.TextureFile || got.FileID != 77 {
 		t.Errorf("section avec texture : %+v, attendu la nature 0 et le fichier 77", got)
+	}
+}
+
+// TestSkinLayersStack vérifie la recette de la peau : les calques de
+// personnalisation d'abord, dans l'ordre de la table, puis l'armure peinte
+// par-dessus. C'est cet ordre qui décide de ce qu'on voit.
+func TestSkinLayersStack(t *testing.T) {
+	f, _ := build(t, 0, blizzard.Item{Slot: blizzard.SlotChest, ID: 11})
+	if f.Canvas != [2]int{128, 64} {
+		t.Fatalf("toile %v, attendu 128 × 64", f.Canvas)
+	}
+	got := f.Skin[m2.TextureSkin]
+	if len(got) != 3 {
+		t.Fatalf("%d calques de peau, attendu 3", len(got))
+	}
+	// La carnation couvre la toile, le reste vise la section 5.
+	want := []SkinLayer{
+		{File: 9500, Blend: 1},
+		{File: 9501, Region: skin.Region{W: 32, H: 16}, Blend: 1},
+		{File: 9502, Region: skin.Region{W: 32, H: 16}, Blend: 1},
+	}
+	for i, w := range want {
+		if got[i] != w {
+			t.Errorf("calque %d : %+v, attendu %+v", i, got[i], w)
+		}
+	}
+}
+
+// TestWornPaintFollowsSlotOrder garde l'ordre de superposition de l'armure
+// peinte : des bracelets passent par-dessus un plastron, et la table les donne
+// dans l'ordre inverse pour qu'un tri absent se voie.
+func TestWornPaintFollowsSlotOrder(t *testing.T) {
+	f, _ := build(t, 0,
+		blizzard.Item{Slot: blizzard.SlotWrist, ID: 19},
+		blizzard.Item{Slot: blizzard.SlotChest, ID: 11},
+	)
+	got := f.Skin[m2.TextureSkin]
+	if len(got) != 4 {
+		t.Fatalf("%d calques de peau, attendu 4", len(got))
+	}
+	if got[2].File != 9502 || got[3].File != 9503 {
+		t.Errorf("armure posée dans l'ordre %d puis %d, attendu le plastron 9502 puis les bracelets 9503",
+			got[2].File, got[3].File)
 	}
 }
 
