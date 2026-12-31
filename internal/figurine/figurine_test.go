@@ -185,7 +185,10 @@ func model(files map[int][]byte, id, skel int, bones []testBone, attachments []m
 	}
 	k.place(0x3C, 3*len(sections), vertices)
 	k.place(0x50, len(sections), textures)
-	k.place(0x58, len(sections), lookup)
+	// Une transparence unique à 0x58, la place qu'elle occupe vraiment, pour
+	// que la correspondance reste à 0x80 comme dans un fichier du jeu.
+	k.place(0x58, 1, []byte{0, 0})
+	k.place(0x80, len(sections), lookup)
 	k.place(0x70, len(sections), materials)
 	chunks := []byte{}
 	if skel == 0 {
@@ -749,6 +752,35 @@ func texturesOf(f *Figure, kind int) []m2.Texture {
 		}
 	}
 	return out
+}
+
+// TestSurfaceWithoutTextureSaysSo garde la distinction entre une section qui ne
+// désigne aucune image et une section dont le modèle porterait l'identifiant.
+// Les deux valent zéro dans une m2.Texture laissée vide, et sans TextureNone un
+// défaut de lecture passe pour une absence de donnée — c'est exactement ce qui
+// a masqué le décalage de la table de correspondance.
+func TestSurfaceWithoutTextureSaysSo(t *testing.T) {
+	m := &m2.Model{
+		Vertices: make([]m2.Vertex, 3),
+		Sections: []m2.Section{
+			{Texture: -1, Triangles: [][3]int{{0, 1, 2}}},
+			{Texture: 0, Triangles: [][3]int{{0, 1, 2}}},
+		},
+		Textures: []m2.Texture{{Kind: m2.TextureFile, FileID: 77}},
+	}
+	f := &Figure{}
+	pts := make([]m2.Vec3, 3)
+	f.add(m, pts, pts, func(int) bool { return true }, nil)
+
+	if len(f.Surfaces) != 2 {
+		t.Fatalf("%d surfaces, attendu 2", len(f.Surfaces))
+	}
+	if got := f.Surfaces[0].Texture; got.Kind != m2.TextureNone {
+		t.Errorf("section sans texture : %+v, attendu la nature m2.TextureNone", got)
+	}
+	if got := f.Surfaces[1].Texture; got.Kind != m2.TextureFile || got.FileID != 77 {
+		t.Errorf("section avec texture : %+v, attendu la nature 0 et le fichier 77", got)
+	}
 }
 
 // TestItemTexture vérifie qu'une pièce reçoit la texture de son affichage. Le

@@ -134,6 +134,10 @@ func kindName(kind int) string {
 		return "pilosité"
 	case m2.TextureSkinExtra:
 		return "peau supplémentaire"
+	case m2.TextureEyes:
+		return "yeux"
+	case m2.TextureAccessory:
+		return "bijou"
 	default:
 		return fmt.Sprintf("nature %d", kind)
 	}
@@ -155,10 +159,12 @@ func reportTextures(fig *figurine.Figure, model []viewer.Surface, images [][]byt
 		switch t := fig.Surfaces[i].Texture; {
 		case t.FileID != 0:
 			missing["texture illisible"]++
+		case t.Kind == m2.TextureNone:
+			missing["la section ne désigne aucune image"]++
 		case t.Kind != m2.TextureFile:
 			missing["image composée par le jeu : "+kindName(t.Kind)]++
 		default:
-			missing["aucune texture désignée"]++
+			missing["le modèle désigne un fichier absent"]++
 		}
 	}
 	logf("%d surfaces, dont %d peintes par %d textures", len(model), n, len(images))

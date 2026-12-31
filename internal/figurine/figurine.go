@@ -34,9 +34,9 @@ type Triangle struct {
 // niveau-là que l'image est décidée. Une surface se dessine d'un seul tenant,
 // ce qui est aussi ce qu'attend une carte graphique.
 type Surface struct {
-	// Texture reste vide quand la section n'en désigne aucune. Un Kind autre
-	// que m2.TextureFile dit que l'image existe mais vient du contexte, et
-	// que l'identifiant est nul pour cette raison.
+	// Texture porte m2.TextureNone quand la section n'en désigne aucune. Un
+	// Kind autre que m2.TextureFile dit que l'image existe mais vient du
+	// contexte, et que l'identifiant est nul pour cette raison.
 	Texture   m2.Texture
 	Triangles []Triangle
 }
@@ -440,7 +440,10 @@ func (f *Figure) add(m *m2.Model, points, normals []m2.Vec3, visible func(int) b
 		if s.Glow || !visible(s.Geoset) {
 			continue
 		}
-		surface := Surface{Triangles: make([]Triangle, len(s.Triangles))}
+		surface := Surface{
+			Triangles: make([]Triangle, len(s.Triangles)),
+			Texture:   m2.Texture{Kind: m2.TextureNone},
+		}
 		if s.Texture >= 0 {
 			surface.Texture = m.Textures[s.Texture]
 			if surface.Texture.FileID == 0 && supply != nil {

@@ -62,6 +62,12 @@ reste en français : il n'est jamais publié.
 - `-page` ouvre une page locale où les deux tournent ensemble : rotation, zoom
   et déplacement, au même angle des deux côtés. L'écoute est sur 127.0.0.1
   seulement, sur un port choisi par le système, et dure jusqu'à Ctrl+C.
+- La table qui mène une section du modèle à son image était lue au mauvais
+  décalage : on prenait les transparences, qui n'ont presque jamais qu'une
+  entrée. Presque aucune section ne trouvait sa texture, et le journal n'avait
+  rien à en dire. Il nomme maintenant la chevelure, les yeux et les bijoux, et
+  signale la pièce d'équipement qui réclame une image sans l'obtenir. Le
+  maillage ne change pas.
 - Les creux internes sont refermés. Les modèles du jeu sont des coques ouvertes
   quelque part — une patte par l'arrière, un torse par le cou — et ces creux
   recevaient des supports qu'on ne peut plus retirer une fois la pièce
@@ -141,6 +147,11 @@ reste en français : il n'est jamais publié.
 - `-page` opens a local page where both sides turn together: rotate, zoom and
   pan, at the same angle on each side. It listens on 127.0.0.1 only, on a port
   the system picks, and waits for Ctrl+C.
+- The table leading a model's section to its image was read at the wrong
+  offset: we took the transparencies, which almost never hold more than one
+  entry. Hardly any section found its texture, and the log had nothing to say
+  about it. It now names hair, eyes and jewellery, and reports the armour piece
+  that asks for an image without getting one. The mesh is unchanged.
 - Internal hollows are closed again. Game models are shells open somewhere — a
   paw at the back, a torso at the neck — and those hollows used to receive
   supports that cannot be removed once the piece is printed. The gaps the
