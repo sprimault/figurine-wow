@@ -62,6 +62,13 @@ reste en français : il n'est jamais publié.
 - `-page` ouvre une page locale où les deux tournent ensemble : rotation, zoom
   et déplacement, au même angle des deux côtés. L'écoute est sur 127.0.0.1
   seulement, sur un port choisi par le système, et dure jusqu'à Ctrl+C.
+- La peau du personnage est composée. Elle n'existe nulle part telle quelle :
+  le jeu l'assemble à partir de la carnation, du visage, de la pilosité et
+  d'une couche par pièce portée. Les pièces sans modèle propre — plastron,
+  pantalon, bottes, gants — y sont peintes dans l'ordre où le jeu les
+  superpose. Sur un guerrier, les surfaces peintes passent de huit à
+  vingt-deux sur vingt-trois. Un manque reste et se dit : les calques d'un
+  mode de fusion non traité sont écartés.
 - La table qui mène une section du modèle à son image était lue au mauvais
   décalage : on prenait les transparences, qui n'ont presque jamais qu'une
   entrée. Presque aucune section ne trouvait sa texture, et le journal n'avait
@@ -147,6 +154,12 @@ reste en français : il n'est jamais publié.
 - `-page` opens a local page where both sides turn together: rotate, zoom and
   pan, at the same angle on each side. It listens on 127.0.0.1 only, on a port
   the system picks, and waits for Ctrl+C.
+- The character's skin is composed. It exists nowhere as such: the game
+  assembles it from skin tone, face, hair and one layer per worn piece. On a
+  Pieces with no model of their own — chest, legs, boots, gloves — are painted
+  on it in the order the game stacks them. On a warrior, painted surfaces go
+  from eight to twenty-two out of twenty-three. One gap remains and is
+  reported: layers using a blend mode that is not handled are left out.
 - The table leading a model's section to its image was read at the wrong
   offset: we took the transparencies, which almost never hold more than one
   entry. Hardly any section found its texture, and the log had nothing to say
