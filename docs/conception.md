@@ -164,6 +164,11 @@ rien.
 Les surfaces uniquement lumineuses — halos, reflets — sont écartées : elles n'ont
 pas de matière.
 
+Chaque section garde par ailleurs le mode de fusion de sa matière, qui dit si
+l'alpha de son image la taille ou n'est qu'un canal de plus. Rien de ce qui
+s'imprime n'en dépend : c'est l'aperçu qui le lit, et une image posée pleine par
+le jeu y trouait l'armure tant qu'on découpait sans distinction.
+
 ## Le familier
 
 Un chasseur garde jusqu'à seize bêtes, dont cinq actives ; une seule est

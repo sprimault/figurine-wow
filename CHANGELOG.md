@@ -62,6 +62,10 @@ reste en français : il n'est jamais publié.
 - `-page` ouvre une page locale où les deux tournent ensemble : rotation, zoom
   et déplacement, au même angle des deux côtés. L'écoute est sur 127.0.0.1
   seulement, sur un port choisi par le système, et dure jusqu'à Ctrl+C.
+- Des découpes laissaient voir le fond à travers l'équipement dans l'aperçu.
+  L'alpha d'une texture y taillait toujours la surface, alors que son mode de
+  fusion le fait ignorer ; le mode est désormais lu. Le maillage n'en dépend
+  pas.
 - La peau du personnage est composée. Elle n'existe nulle part telle quelle :
   le jeu l'assemble à partir de la carnation, du visage, de la pilosité et
   d'une couche par pièce portée. Les pièces sans modèle propre — plastron,
@@ -154,6 +158,9 @@ reste en français : il n'est jamais publié.
 - `-page` opens a local page where both sides turn together: rotate, zoom and
   pan, at the same angle on each side. It listens on 127.0.0.1 only, on a port
   the system picks, and waits for Ctrl+C.
+- Cut-outs let the background show through equipment in the preview. A
+  texture's alpha always carved the surface there, while its blend mode makes
+  it irrelevant; the mode is now read. The mesh does not depend on it.
 - The character's skin is composed. It exists nowhere as such: the game
   assembles it from skin tone, face, hair and one layer per worn piece. On a
   Pieces with no model of their own — chest, legs, boots, gloves — are painted

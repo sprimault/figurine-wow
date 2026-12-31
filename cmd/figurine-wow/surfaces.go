@@ -135,7 +135,7 @@ func surfaces(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, s
 	box := &paintbox{ctx: ctx, src: src, rank: map[int]int{}, skins: map[int]int{}}
 	out := make([]viewer.Surface, 0, len(fig.Surfaces))
 	for _, s := range fig.Surfaces {
-		v := viewer.Surface{Image: -1}
+		v := viewer.Surface{Image: -1, Opaque: s.Opaque}
 		// Seul l'identifiant compte ici, et non la nature : une texture
 		// d'équipement ou de créature garde la sienne, et c'est l'habillage
 		// qui lui a trouvé un fichier. Ce qui reste sans identifiant attend

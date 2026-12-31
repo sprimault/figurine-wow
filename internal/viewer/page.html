@@ -64,13 +64,17 @@ in vec3 versOeil;
 in vec2 uv;
 uniform sampler2D image;
 uniform bool peinte;
+// decoupee dit que l'alpha de l'image taille la surface. Beaucoup de textures
+// d'equipement portent un alpha dont leur mode de fusion ne fait rien : le
+// jeu les pose pleines, et les decouper y ouvre des trous.
+uniform bool decoupee;
 out vec4 couleur;
 const vec3 lumiere = normalize(vec3(-0.4, 0.5, 0.8));
 void main() {
   vec3 teinte = vec3(1.0);
   if (peinte) {
     vec4 t = texture(image, uv);
-    if (t.a < 0.5) discard;
+    if (decoupee && t.a < 0.5) discard;
     teinte = t.rgb;
   }
   vec3 n = normalize(cross(dFdx(versOeil), dFdy(versOeil)));
@@ -167,7 +171,7 @@ async function vue(canvas, surfaces, images) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.indices, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, nb: s.indices.length, image: s.image };
+    return { vao, nb: s.indices.length, image: s.image, opaque: s.opaque };
   });
 
   // Les surfaces nomment leur image par son rang sur le serveur, et non par sa
@@ -180,6 +184,7 @@ async function vue(canvas, surfaces, images) {
   const uVue = gl.getUniformLocation(prog, "vue");
   const uProj = gl.getUniformLocation(prog, "projection");
   const uPeinte = gl.getUniformLocation(prog, "peinte");
+  const uDecoupee = gl.getUniformLocation(prog, "decoupee");
   return () => {
     const l = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== l || canvas.height !== h) { canvas.width = l; canvas.height = h; }
@@ -191,6 +196,7 @@ async function vue(canvas, surfaces, images) {
     for (const lot of lots) {
       const t = textures.get(lot.image);
       gl.uniform1i(uPeinte, t ? 1 : 0);
+      gl.uniform1i(uDecoupee, lot.opaque ? 0 : 1);
       if (t) gl.bindTexture(gl.TEXTURE_2D, t);
       gl.bindVertexArray(lot.vao);
       gl.drawElements(gl.TRIANGLES, lot.nb, gl.UNSIGNED_INT, 0);
@@ -205,15 +211,16 @@ const SANS_IMAGE = 0xFFFFFFFF;
 async function charger(cote) {
   const tampon = await (await fetch("geometrie?cote=" + cote)).arrayBuffer();
   const n = new Uint32Array(tampon, 0, 1)[0];
-  const tete = new Uint32Array(tampon, 4, n * 3);
+  const tete = new Uint32Array(tampon, 4, n * 4);
   const surfaces = [];
-  let o = 4 + n * 12;
+  let o = 4 + n * 16;
   for (let i = 0; i < n; i++) {
-    const nb = tete[3 * i], nt = tete[3 * i + 1], img = tete[3 * i + 2];
+    const nb = tete[4 * i], nt = tete[4 * i + 1], img = tete[4 * i + 2];
     surfaces.push({
       sommets: new Float32Array(tampon, o, nb * 5),
       indices: new Uint32Array(tampon, o + nb * 20, nt * 3),
       image: img === SANS_IMAGE ? -1 : img,
+      opaque: tete[4 * i + 3] !== 0,
     });
     o += nb * 20 + nt * 12;
   }
