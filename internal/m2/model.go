@@ -47,7 +47,26 @@ const (
 	// TextureMonster est la première des trois natures d'une créature, qui se
 	// suivent. Leurs images viennent de l'affichage de la créature.
 	TextureMonster
+	_ // monstre 2
+	_ // monstre 3
+	_ // icône d'objet
+	_ // fond de blason
+	_ // couleur d'emblème
+	_ // bordure de blason
+	_ // emblème de guilde
+	// Les deux dernières sont des calques de personnalisation apparus avec
+	// Shadowlands. Le corps d'un personnage moderne les réclame.
+	TextureEyes
+	TextureAccessory
 )
+
+// TextureNone est le Kind d'une surface qui ne désigne aucune image.
+//
+// Sans lui, une section sans texture et une section dont le modèle porte
+// l'identifiant sont la même valeur : Kind vaut zéro dans les deux cas, et
+// FileID aussi tant que le fichier n'a pas été lu. L'écart ne se voit alors
+// nulle part, et un défaut de lecture passe pour une absence de donnée.
+const TextureNone = -1
 
 // Texture dit où prendre l'image d'une surface.
 //
@@ -219,8 +238,15 @@ func readTextures(r *chunk.Reader, ids []byte) []Texture {
 
 // readTextureLookup lit la table qui sépare les lots de dessin des textures.
 // Un lot ne nomme pas sa texture : il donne un rang dans cette table.
+//
+// Le décalage se compte depuis le début du bloc MD21, et six tableaux séparent
+// celui des textures de celui-ci : transparences, transformations, index par
+// identifiant, matériaux, correspondance des os. Viser 0x58, le premier des
+// six, rend les transparences — qu'un modèle n'a presque jamais qu'en un seul
+// exemplaire. La table paraît alors longue de 1, aucun lot ne trouve son rang,
+// et les sections sortent sans image.
 func readTextureLookup(r *chunk.Reader) []int {
-	n, o := r.Array(0x58, 2)
+	n, o := r.Array(0x80, 2)
 	out := make([]int, n)
 	for i := range out {
 		out[i] = r.U16(o + 2*i)

@@ -82,11 +82,19 @@ func body(m testModel) []byte {
 	put(out, 0x50, len(m.textures), len(out))
 	out = append(out, textures...)
 
+	// Une transparence unique, à la place qu'elle occupe vraiment. Elle n'est
+	// lue nulle part : elle est là pour que viser 0x58 au lieu de 0x80 rende
+	// une table d'un seul élément, comme sur un vrai modèle, au lieu de ne rien
+	// rendre du tout. Sans elle, la fabrique reproduirait le malentendu qu'on
+	// veut justement prendre en défaut.
+	put(out, 0x58, 1, len(out))
+	out = append(out, 0, 0)
+
 	lookup := make([]byte, 2*len(m.lookup))
 	for i, v := range m.lookup {
 		binary.LittleEndian.PutUint16(lookup[2*i:], uint16(v))
 	}
-	put(out, 0x58, len(m.lookup), len(out))
+	put(out, 0x80, len(m.lookup), len(out))
 	out = append(out, lookup...)
 
 	// Un matériau opaque, pour qu'aucune section ne passe pour un halo.
