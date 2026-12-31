@@ -76,6 +76,20 @@ the body, in the order the game stacks them. One gap remains, which the log
 names: layers using a blend mode that is not handled, a tone or a face, are left
 out, the body keeping its skin tone.
 
+The game's model is smooth: the rivet, the plate seam and the grain of leather
+are painted, not sculpted. The tool engraves them, sinking the surface where the
+image is darker than its surroundings — a seam goes in, a flat shade stays flat
+whatever its tone. The engraving only removes matter, so it adds no support to
+place.
+
+**Anything finer than a grid cell does not make it.** On a fifteen-centimetre
+figurine a texture pixel covers two to a hundred times less than a cell: rivets
+vanish, the scale of the plates remains. Depth also decides what shows at all:
+below a millimetre the relief varies by less than a cell and the figurine comes
+out smooth. `-relief` sets it. A piece thinner than the hollow is not pierced —
+minimum thickness is applied after the engraving — but it loses its shape, and
+going past it is reported.
+
 The client is only needed to read the character: `-depuis` replays the whole
 chain without it and without network. It is tied to no game account, and gives
 access to any character the API publishes — not only your own.
@@ -85,8 +99,9 @@ access to any character the API publishes — not only your own.
 | `-jeu` | `retail` | game: `retail`, `classic` (progression), `era`, `anniversary`, `forever` |
 | `-region` | `eu` | `eu`, `us`, `kr`, `tw` |
 | `-hauteur` | `150` | body height in mm, helmet and weapons on top |
-| `-epaisseur` | `0.8` | minimum wall thickness in mm |
+| `-epaisseur` | `1.5` | minimum wall thickness in mm |
 | `-resolution` | `0.3` | mesh resolution in mm |
+| `-relief` | `1.2` | depth of the engraving taken from the textures, in mm; `0` for a smooth surface |
 | `-sans-armes` | | empty hands |
 | `-sans-casque` | | drop the helmet, and give the skull back what it hid |
 | `-sans-cape` | | drop the cloak |
@@ -119,11 +134,12 @@ every piece concerned.
 
 ## Limits
 
-- Geometry only. A detail painted in a texture, or cut out by its transparency,
-  does not show in relief. The facets themselves are curved from the model's
-  normals before printing: a game character holds thirteen thousand triangles
-  and would otherwise come out carved with a knife.
-- Surfaces are inflated by half the wall thickness, 0.4 mm by default: this is
+- A detail cut out of a texture's transparency is not carried over: an opening
+  would be missing where the figurine comes out solid. What is painted is
+  engraved. The facets are curved from the model's normals before printing: a
+  game character holds thirteen thousand triangles and would otherwise come out
+  carved with a knife.
+- Surfaces are inflated by half the wall thickness, 0.75 mm by default: this is
   what gives capes and hair a body.
 - Internal hollows are closed again, and the slicer no longer fills them with
   supports that cannot be removed. Only those whose entrance is narrower than

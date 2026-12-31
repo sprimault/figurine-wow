@@ -78,6 +78,21 @@ sur le corps, dans l'ordre où le jeu les superpose. Reste un manque, que le
 journal nomme : les calques d'un mode de fusion non traité, un teint ou un
 visage, sont écartés, le corps gardant sa carnation.
 
+Le modèle du jeu est lisse : le rivet, le joint de plaque et le grain du cuir
+sont peints, pas sculptés. L'outil les grave, en creusant la surface là où
+l'image est plus sombre que son voisinage — un joint s'enfonce, un aplat reste
+plat, quelle que soit sa teinte. La gravure n'enlève que de la matière, donc
+elle n'ajoute aucun support à poser.
+
+**Ce qui est plus fin qu'une cellule de la grille ne passe pas.** Sur une
+figurine de quinze centimètres, un pixel de texture couvre deux à cent fois
+moins qu'une cellule : les rivets disparaissent, l'échelle des plaques reste.
+C'est aussi la profondeur qui décide de ce qui se voit : sous le millimètre,
+le relief varie moins qu'une cellule et la figurine ressort lisse. `-relief` la
+règle. Une pièce plus mince que le creux n'est pas percée — l'épaisseur
+minimale s'applique après la gravure — mais elle perd sa forme, et le
+dépassement se dit.
+
 Le client ne sert qu'à lire le personnage : `-depuis` rejoue toute la chaîne sans
 lui et sans réseau. Il n'est lié à aucun compte de jeu, et donne accès à tout
 personnage que l'API publie — pas seulement aux vôtres.
@@ -87,8 +102,9 @@ personnage que l'API publie — pas seulement aux vôtres.
 | `-jeu` | `retail` | `retail`, `classic` (progression), `era`, `anniversary`, `forever` |
 | `-region` | `eu` | `eu`, `us`, `kr`, `tw` |
 | `-hauteur` | `150` | hauteur du corps en mm, casque et armes en plus |
-| `-epaisseur` | `0.8` | épaisseur minimale des parois en mm |
+| `-epaisseur` | `1.5` | épaisseur minimale des parois en mm |
 | `-resolution` | `0.3` | finesse du maillage en mm |
+| `-relief` | `1.2` | profondeur de la gravure tirée des textures en mm, `0` pour une surface lisse |
 | `-sans-armes` | | mains vides |
 | `-sans-casque` | | retirer le casque, et rendre au crâne ce qu'il masquait |
 | `-sans-cape` | | retirer la cape |
@@ -122,11 +138,12 @@ annonce à chaque pièce concernée.
 
 ## Limites
 
-- Seule la géométrie est reprise. Un détail peint dans la texture, ou découpé par
-  sa transparence, n'apparaît pas en relief. Les facettes, elles, sont courbées
-  d'après les normales du modèle avant l'impression : un personnage du jeu tient
-  en treize mille triangles et sortirait sinon taillé au couteau.
-- Les surfaces sont gonflées d'une demi-épaisseur, soit 0,4 mm par défaut : c'est
+- Un détail découpé dans la transparence d'une texture n'est pas repris : il
+  manquerait une ouverture là où la figurine sort pleine. Ce qui est peint,
+  lui, se grave. Les facettes sont courbées d'après les normales du modèle
+  avant l'impression : un personnage du jeu tient en treize mille triangles et
+  sortirait sinon taillé au couteau.
+- Les surfaces sont gonflées d'une demi-épaisseur, soit 0,75 mm par défaut : c'est
   ce qui donne du corps aux capes et aux cheveux.
 - Les creux internes sont refermés, et le trancheur n'a plus à les garnir de
   supports qu'on ne peut pas retirer. Seuls le sont ceux dont l'entrée est plus

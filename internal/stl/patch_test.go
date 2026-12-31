@@ -165,7 +165,7 @@ func TestEachTilesTheTriangle(t *testing.T) {
 	})
 	for _, steps := range []int{1, 2, 5} {
 		count, area := 0, 0.0
-		q.each(steps, func(tr [3]Point) {
+		q.each(steps, 0, func(tr [3]Point) {
 			count++
 			u, v := sub(tr[1], tr[0]), sub(tr[2], tr[0])
 			c := Point{u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]}
@@ -193,7 +193,7 @@ func TestBoundsHoldTheCurve(t *testing.T) {
 	lo := Point{math.Inf(1), math.Inf(1), math.Inf(1)}
 	hi := Point{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	q.bounds(&lo, &hi)
-	q.each(8, func(tr [3]Point) {
+	q.each(8, 0, func(tr [3]Point) {
 		for _, p := range tr {
 			for k := range 3 {
 				if p[k] < lo[k]-1e-12 || p[k] > hi[k]+1e-12 {

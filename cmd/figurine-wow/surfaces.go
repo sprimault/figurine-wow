@@ -33,10 +33,44 @@ type paintbox struct {
 	rank   map[int]int
 	skins  map[int]int // nature de texture → rang de sa peau composée
 	images [][]byte
+	// Les images décodées, gardées parce que l'aperçu et le relief
+	// réclament les mêmes : l'un les veut en PNG, l'autre en hauteurs, et
+	// composer deux fois la peau d'un personnage coûte plus que la garder.
+	pix     map[int]*image.NRGBA
+	skinPix map[int]*image.NRGBA
+}
+
+// newPaintbox ouvre une boîte vide.
+func newPaintbox(ctx context.Context, src *gamedata.Source) *paintbox {
+	return &paintbox{
+		ctx: ctx, src: src,
+		rank: map[int]int{}, skins: map[int]int{},
+		pix: map[int]*image.NRGBA{}, skinPix: map[int]*image.NRGBA{},
+	}
+}
+
+// imageOf rend l'image qui revient à une surface, ou nil quand aucune ne lui
+// revient — la section n'en désigne pas, ou celle qu'elle désigne manque.
+//
+// Seul l'identifiant compte, et non la nature : une texture d'équipement ou de
+// créature garde la sienne, et c'est l'habillage qui lui a trouvé un fichier.
+// Ce qui reste sans identifiant attend une image que le jeu compose.
+func (p *paintbox) imageOf(fig *figurine.Figure, s figurine.Surface) *image.NRGBA {
+	switch {
+	case s.Texture.FileID != 0:
+		return p.decode(s.Texture.FileID)
+	case len(fig.Skin[s.Texture.Kind]) > 0:
+		return p.composeSkin(fig, s.Texture.Kind)
+	}
+	return nil
 }
 
 // decode lit un .blp du jeu, ou rend nil en disant pourquoi.
 func (p *paintbox) decode(id int) *image.NRGBA {
+	if img, ok := p.pix[id]; ok {
+		return img
+	}
+	p.pix[id] = nil
 	raw, err := p.src.File(p.ctx, id)
 	if err != nil {
 		logf("texture %d illisible : %v ; la surface reste sans couleur", id, err)
@@ -47,6 +81,7 @@ func (p *paintbox) decode(id int) *image.NRGBA {
 		logf("texture %d : %v ; la surface reste sans couleur", id, err)
 		return nil
 	}
+	p.pix[id] = img
 	return img
 }
 
@@ -72,25 +107,38 @@ func (p *paintbox) skinOf(fig *figurine.Figure, kind int) int {
 		return r
 	}
 	p.skins[kind] = -1
+	if img := p.composeSkin(fig, kind); img != nil {
+		p.skins[kind] = p.add(img)
+	}
+	return p.skins[kind]
+}
+
+// composeSkin empile les calques d'une nature de texture, ou rend nil en
+// disant pourquoi.
+func (p *paintbox) composeSkin(fig *figurine.Figure, kind int) *image.NRGBA {
+	if img, ok := p.skinPix[kind]; ok {
+		return img
+	}
+	p.skinPix[kind] = nil
 	layers := make([]skin.Layer, 0, len(fig.Skin[kind]))
 	for _, l := range fig.Skin[kind] {
 		img := p.decode(l.File)
 		if img == nil {
-			return -1
+			return nil
 		}
 		layers = append(layers, skin.Layer{Image: img, Region: l.Region, Blend: l.Blend})
 	}
 	img, skipped, err := skin.Compose(fig.Canvas[0], fig.Canvas[1], layers)
 	if err != nil {
 		logf("%s : %v ; la surface reste sans couleur", kindName(kind), err)
-		return -1
+		return nil
 	}
 	if n := skippedCount(fig.Skin[kind]); n > 0 {
 		logf("%s : %d des %d calques écartés, le mode de fusion %v n'étant pas traité",
 			kindName(kind), n, len(layers), skipped)
 	}
-	p.skins[kind] = p.add(img)
-	return p.skins[kind]
+	p.skinPix[kind] = img
+	return img
 }
 
 // skippedCount compte les calques dont le mode de fusion n'est pas traité.
@@ -131,8 +179,7 @@ func (p *paintbox) at(id int) int {
 // les sommets d'un maillage qui ne sera que dessiné coûterait plus que le
 // parcours qu'il économise. Ils ne le seraient d'ailleurs pas tous, deux
 // triangles voisins pouvant tomber sur des coins opposés de l'image.
-func surfaces(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, scale float64, shift [3]float32) ([]viewer.Surface, [][]byte) {
-	box := &paintbox{ctx: ctx, src: src, rank: map[int]int{}, skins: map[int]int{}}
+func surfaces(box *paintbox, fig *figurine.Figure, scale float64, shift [3]float32) ([]viewer.Surface, [][]byte) {
 	out := make([]viewer.Surface, 0, len(fig.Surfaces))
 	for _, s := range fig.Surfaces {
 		v := viewer.Surface{Image: -1, Opaque: s.Opaque}

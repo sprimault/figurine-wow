@@ -412,7 +412,83 @@ Sans eux le personnage sortirait en sous-vêtements, ce qui se lirait comme un
 défaut là où un corps sans couleur se lit comme une absence.
 
 Une texture illisible n'arrête rien non plus : la surface sort sans couleur et
-le manque se dit. Ce qui s'imprime ne dépend d'aucune image.
+le manque se dit.
+
+## La gravure
+
+**Le modèle est lisse et l'image fait le détail.** Un rivet, un joint de
+plaque, le grain d'un cuir : rien de cela n'est dans la géométrie du jeu, qui
+n'a aucune raison de le porter puisqu'une carte graphique le peint. Une
+figurine tirée de la seule géométrie sort donc étonnamment nue, et c'est ce qui
+restait à gagner une fois la résolution cessant d'être le facteur limitant.
+
+Le relief se grave dans le champ de distance, et non en découpant la géométrie
+d'entrée. Le carreau est déjà subdivisé au quart de la cellule pour être
+échantillonné ; chacun de ses points connaît ses coordonnées de texture, donc sa
+profondeur, et s'enfonce le long de sa normale avant d'être reporté sur la
+grille. Rien n'est ajouté en entrée, et la finesse du relief est exactement
+celle de ce qui s'imprime.
+
+**La gravure ne fait qu'enlever.** Une bosse créerait un surplomb, donc un
+support à poser pour un détail de surface ; un creux n'en crée aucun. C'est
+aussi plus fidèle : sur une armure, ce qui se voit est en creux.
+
+**Ce n'est pas la clarté de l'image qui se grave, mais son écart au voisinage.**
+La clarté dit « cette zone est sombre », ce qui tient autant à la couleur qu'au
+relief : un cuir noir se creuserait tout entier et un galon doré ressortirait
+en marche. L'écart au voisinage dit « ici il y a une arête ». Une pièce unie,
+claire ou sombre, sort alors lisse, et seuls ses joints s'enfoncent.
+
+**Le voisinage se mesure sur trois échelles, et seulement là où la pièce est
+peinte.** Un seul rayon ne suffit jamais : étroit, il ne trouve au milieu d'un
+motif que le motif lui-même, l'écart est nul et il ne reste qu'un réseau de
+filets d'un pixel, trop fins pour s'imprimer ; large, il retombe sur la clarté
+brute et affaisse les aplats sombres. Les additionner grave le joint de la
+plaque et le volume de la plaque. Et le voisinage ignore les pixels qu'aucune
+facette ne lit : une toile de personnage est aux trois quarts vide, et moyenner
+ce vide revient à comparer chaque point à du noir.
+
+**Chaque carte est ensuite égalisée.** Sans cela une texture terne ne grave
+rien là où une texture contrastée grave tout — un bracelet n'atteignait pas le
+dixième du creux d'un torse —, et le creux moyen reste sous la cellule, donc
+invisible. L'égalisation étale la masse de la distribution plutôt que ses
+extrêmes : elle remonte le creux sans saturer. Forcer une pente le ferait, et
+la carte deviendrait noire et blanche : la gravure ne ferait plus que des
+marches, et des régions entières reculeraient en bloc au lieu d'être modelées.
+Le relief naît de l'écart d'un point au suivant, jamais de la profondeur
+moyenne. Les points qu'elle laisse à zéro y restent, faute de quoi une pièce
+unie maigrirait de toute l'amplitude sans gagner un motif.
+
+Le jeu ne publie aucune carte de hauteur : celle-ci vient de la luminance, donc
+de l'ombrage que le graphiste a peint. C'est une habitude de métier et non une
+règle, et l'approximation se voit là où une image peint un contraste sans
+relief.
+
+**La carte est d'abord moyennée à l'échelle de la grille.** Sur une figurine de
+quinze centimètres, un pixel de texture couvre deux à cent fois moins qu'une
+cellule selon les pièces. Un motif plus petit qu'une cellule ne devient pas un
+petit creux : il devient du bruit, et la voxelisation tranche au hasard. Le
+moyennage garde ce qui peut s'imprimer et jette le reste — ce qui veut dire que
+les rivets ne passeront pas, et que ce qui ressort est l'échelle des plaques.
+
+**La profondeur se mesure contre l'épaisseur des parois, mais le maillage n'y
+risque rien.** L'épaisseur minimale s'applique à l'extraction, donc après la
+gravure : une paroi ne peut pas sortir percée. Ce qu'une pièce plus mince que
+le creux perd, c'est sa forme — ses deux faces s'enfoncent l'une vers l'autre
+et la lamelle devient un jonc. La valeur par défaut reste en deçà de
+l'épaisseur, et la dépasser se dit.
+
+**Et la profondeur décide seule de ce qui se voit.** Une carte modelée ne fait
+varier le relief que d'une fraction de son amplitude : sous le millimètre, ces
+variations tombent en dessous de la cellule et la figurine ressort lisse,
+quelle que soit la richesse de la carte. Aucun réglage de l'image ne rattrape
+cela. C'est pourquoi l'épaisseur minimale par défaut est plus généreuse que ce
+qu'une impression exigerait : elle est choisie pour qu'une gravure visible
+tienne dedans, et non l'inverse.
+
+**Ce qui s'imprime dépend donc des images**, ce qui n'était pas le cas avant la
+gravure. Une texture absente ne coûte que son relief : la surface sort lisse, et
+le manque se dit comme les autres.
 
 Les `.blp` sont décodés puis envoyés à la page en PNG, que le navigateur sait
 décoder lui-même. La planche en niveaux de gris, elle, les ignore : sa colonne

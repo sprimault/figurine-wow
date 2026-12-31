@@ -43,7 +43,7 @@ Options :
 // connaît : internal/ reçoit ses paramètres.
 type config struct {
 	game, region, install, from, out string
-	height, thickness, voxel         float64
+	height, thickness, voxel, relief float64
 	noWeapons, noHelmet, noCloak     bool
 	noPet, preview, serve            bool
 	name                             string
@@ -67,8 +67,9 @@ func start() int {
 	flag.StringVar(&c.from, "depuis", "", "reprendre une fiche déjà enregistrée au lieu d'interroger l'API")
 	flag.StringVar(&c.out, "sortie", "", "fichier STL à écrire (par défaut, le nom du personnage sous characters/)")
 	flag.Float64Var(&c.height, "hauteur", 150, "hauteur du corps en mm, casque et armes en plus")
-	flag.Float64Var(&c.thickness, "epaisseur", 0.8, "épaisseur minimale des parois en mm")
+	flag.Float64Var(&c.thickness, "epaisseur", 1.5, "épaisseur minimale des parois en mm")
 	flag.Float64Var(&c.voxel, "resolution", 0.3, "finesse du maillage en mm")
+	flag.Float64Var(&c.relief, "relief", 1.2, "profondeur de la gravure tirée des textures en mm, 0 pour une surface lisse")
 	flag.BoolVar(&c.noWeapons, "sans-armes", false, "ne pas mettre les armes en main ; s'inscrit dans la fiche")
 	flag.BoolVar(&c.noHelmet, "sans-casque", false, "retirer le casque, comme le joueur qui le masque en jeu ; s'inscrit dans la fiche")
 	flag.BoolVar(&c.noCloak, "sans-cape", false, "retirer la cape, comme le joueur qui la masque en jeu ; s'inscrit dans la fiche")
@@ -179,21 +180,37 @@ const sealRatio = 150
 // le demande.
 func export(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, name string, c config) error {
 	scale := c.height / (fig.BodyMax - fig.BodyMin)
+	box := newPaintbox(ctx, src)
+	// La soupe se parcourt par surface et non par fig.All() : c'est la
+	// surface qui porte l'image, donc la gravure.
+	// Le maillage ne risque rien : l'épaisseur minimale s'applique à
+	// l'extraction, donc après la gravure, et une paroi ne peut pas sortir
+	// percée. Ce qu'une pièce plus mince que le creux perd, c'est sa forme —
+	// ses deux faces s'enfoncent l'une dans l'autre et la lame devient un
+	// jonc.
+	if c.relief >= c.thickness {
+		logf("gravure de %.1f mm sur des parois de %.1f : une pièce mince peut perdre sa forme",
+			c.relief, c.thickness)
+	}
+	carve := reliefs(box, fig, scale, c.voxel)
 	soup := make([]stl.Facet, 0, fig.Count())
-	for t := range fig.All() {
-		var face stl.Facet
-		for k := range 3 {
-			// La mise à l'échelle est uniforme : elle déplace les
-			// sommets sans tourner les normales.
-			face.Points[k] = stl.Point(t.Points[k].Scale(scale))
-			face.Normals[k] = stl.Point(t.Normals[k])
+	for i, s := range fig.Surfaces {
+		for _, t := range s.Triangles {
+			face := stl.Facet{UV: t.UV, Relief: carve[i]}
+			for k := range 3 {
+				// La mise à l'échelle est uniforme : elle déplace les
+				// sommets sans tourner les normales.
+				face.Points[k] = stl.Point(t.Points[k].Scale(scale))
+				face.Normals[k] = stl.Point(t.Normals[k])
+			}
+			soup = append(soup, face)
 		}
-		soup = append(soup, face)
 	}
 	mesh, err := stl.Solidify(soup, stl.Params{
 		Voxel:     c.voxel,
 		Thickness: c.thickness,
 		Seal:      c.height / sealRatio,
+		Relief:    c.relief,
 	})
 	if err != nil {
 		return err
@@ -224,7 +241,7 @@ func export(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, nam
 	// Les deux côtés servent à l'image comme à la page : le modèle reçoit le
 	// déplacement que Drop a appliqué au solide, pour qu'ils restent dans le
 	// même repère.
-	model, images := surfaces(ctx, src, fig, scale, shift)
+	model, images := surfaces(box, fig, scale, shift)
 	solid := render.Mesh{Points: mesh.Points, Triangles: mesh.Triangles}
 	reportTextures(fig, model, images)
 	if c.preview {
