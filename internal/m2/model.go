@@ -95,7 +95,12 @@ type Section struct {
 	Glow bool
 	// Texture est l'indice dans Model.Textures, ou -1 quand la section n'en
 	// a pas — ce qui arrive sur un modèle dont la table est vide.
-	Texture   int
+	Texture int
+	// Opaque dit que l'alpha de la texture ne compte pas. Le jeu ne découpe
+	// une surface d'après son alpha que dans le mode de fusion prévu pour
+	// cela ; une image peut très bien porter un canal alpha que son mode
+	// ignore, et la trouer alors en fait apparaître le fond.
+	Opaque    bool
 	Triangles [][3]int
 }
 
@@ -120,6 +125,14 @@ const (
 	textureSize    = 16
 	firstAdditive  = 3
 )
+
+// blendOpaque est le mode de fusion qui ignore l'alpha de sa texture.
+//
+// Les autres modes en font quelque chose — une découpe, un fondu, un ajout —,
+// celui-ci non : l'image est posée telle quelle et son canal alpha, quand elle
+// en a un, ne décide de rien. Beaucoup de textures d'équipement en portent un
+// qui ne sert qu'à une autre couche, et les trouer en fait voir le fond.
+const blendOpaque = 0
 
 // Load lit un modèle et tous les fichiers dont il dépend.
 func Load(id int, load Loader) (*Model, error) {
@@ -271,6 +284,7 @@ func parseSkin(raw []byte, blends, lookup []int, textures, vertices int) ([]Sect
 	}
 
 	solid := make([]bool, n)
+	opaque := make([]bool, n)
 	textured := make([]bool, n)
 	image := make([]int, n)
 	for i := range image {
@@ -290,6 +304,7 @@ func parseSkin(raw []byte, blends, lookup []int, textures, vertices int) ([]Sect
 		// porte la matière, les suivantes des effets. Seule la première
 		// compte ici, d'où le test.
 		if image[section] < 0 {
+			opaque[section] = material < len(blends) && blends[material] == blendOpaque
 			if combo := r.U16(o + 0x10); combo < len(lookup) && lookup[combo] < textures {
 				image[section] = lookup[combo]
 			}
@@ -302,6 +317,7 @@ func parseSkin(raw []byte, blends, lookup []int, textures, vertices int) ([]Sect
 		s := &sections[i]
 		s.Geoset = r.U16(o)
 		s.Glow = textured[i] && !solid[i]
+		s.Opaque = opaque[i]
 		s.Texture = image[i]
 		// Au-delà de 65 535 indices, le champ de niveau porte les bits hauts.
 		start, count := r.U16(o+8)+r.U16(o+2)<<16, r.U16(o+10)

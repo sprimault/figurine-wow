@@ -28,6 +28,9 @@ func figure() Figure {
 			},
 			UV:    [][2]float32{{0, 0}, {1, 0}, {0, 1}},
 			Image: 0,
+			// La première est opaque et la seconde non : sans les deux,
+			// une opacité écrite en dur passerait inaperçue.
+			Opaque: true,
 		}, {
 			Mesh: render.Mesh{
 				Points:    [][3]float32{{0, 0, 1}, {1, 0, 1}, {0, 1, 1}, {1, 1, 1}},
@@ -120,9 +123,9 @@ func TestGeometry(t *testing.T) {
 		t.Fatalf("%d surfaces annoncées, attendu %d", n, len(model))
 	}
 
-	o := 4 + 12*len(model)
+	o := 4 + 16*len(model)
 	for i, s := range model {
-		nb, nt := u32(raw, 4+12*i), u32(raw, 8+12*i)
+		nb, nt := u32(raw, 4+16*i), u32(raw, 8+16*i)
 		if int(nb) != len(s.Mesh.Points) || int(nt) != len(s.Mesh.Triangles) {
 			t.Fatalf("surface %d : %d sommets et %d triangles annoncés", i, nb, nt)
 		}
@@ -130,8 +133,17 @@ func TestGeometry(t *testing.T) {
 		if s.Image >= 0 {
 			want = uint32(s.Image)
 		}
-		if got := u32(raw, 12+12*i); got != want {
+		if got := u32(raw, 12+16*i); got != want {
 			t.Errorf("surface %d : image %d, attendu %d", i, got, want)
+		}
+		// L'opacité décide du test alpha de la page : une surface opaque
+		// qui part à zéro se découpe sur l'alpha de son image.
+		var opaque uint32
+		if s.Opaque {
+			opaque = 1
+		}
+		if got := u32(raw, 16+16*i); got != opaque {
+			t.Errorf("surface %d : opacité %d, attendu %d", i, got, opaque)
 		}
 
 		for j, p := range s.Mesh.Points {

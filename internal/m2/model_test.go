@@ -12,8 +12,11 @@ import (
 // testSection décrit une section du .skin d'essai : son geoset, le rang de
 // texture que porte son lot de dessin, et ses triangles.
 type testSection struct {
-	geoset    int
-	combo     int
+	geoset int
+	combo  int
+	// material désigne un des deux matériaux que body écrit : 0 est
+	// opaque, 1 découpe la surface sur l'alpha de son image.
+	material  int
 	triangles [][3]int
 }
 
@@ -97,9 +100,11 @@ func body(m testModel) []byte {
 	put(out, 0x80, len(m.lookup), len(out))
 	out = append(out, lookup...)
 
-	// Un matériau opaque, pour qu'aucune section ne passe pour un halo.
-	put(out, 0x70, 1, len(out))
-	out = append(out, 0, 0, 0, 0)
+	// Deux matériaux, l'un opaque et l'autre à découpe. Tous deux sont en
+	// deçà du premier mode additif, donc aucune section ne passe pour un
+	// halo ; c'est l'alpha qui les sépare, pas la matière.
+	put(out, 0x70, 2, len(out))
+	out = append(out, 0, 0, 0, 0, 0, 0, 1, 0)
 	return out
 }
 
@@ -145,6 +150,7 @@ func skin(m testModel) []byte {
 	for i, s := range m.sections {
 		o := i * batchSize
 		binary.LittleEndian.PutUint16(batches[o+4:], uint16(i))
+		binary.LittleEndian.PutUint16(batches[o+10:], uint16(s.material))
 		binary.LittleEndian.PutUint16(batches[o+0x10:], uint16(s.combo))
 	}
 	put(out, 0x24, len(m.sections), len(out))
@@ -338,5 +344,25 @@ func TestTextureTableOutsideBody(t *testing.T) {
 	put(raw[8:], 0x50, 400, 0x1000)
 	if _, err := parse(raw, load); err == nil {
 		t.Error("une table hors du corps a été acceptée")
+	}
+}
+
+// TestSectionBlendDecidesTheCutout vérifie qu'une section reprend le mode de
+// fusion de son lot. C'est lui qui dit si l'alpha de l'image taille la surface
+// ou n'est qu'un canal de plus, et confondre les deux troue l'équipement.
+func TestSectionBlendDecidesTheCutout(t *testing.T) {
+	d := dressed()
+	d.sections[0].material = 0
+	d.sections[1].material = 1
+	raw, load := build(d)
+	model, err := parse(raw, load)
+	if err != nil {
+		t.Fatalf("parse : %v", err)
+	}
+	if !model.Sections[0].Opaque {
+		t.Error("la section du matériau opaque se découpe sur son alpha")
+	}
+	if model.Sections[1].Opaque {
+		t.Error("la section du matériau à découpe passe pour opaque")
 	}
 }

@@ -39,6 +39,10 @@ type Surface struct {
 	// Image est le rang dans Figure.Images, ou -1 quand la surface n'en a
 	// pas : elle sort alors en gris, comme le solide.
 	Image int
+	// Opaque dit que l'alpha de l'image ne taille pas la surface. Sans lui,
+	// une texture d'équipement dont l'alpha sert à une autre couche se
+	// découpe et laisse voir le fond à travers l'armure.
+	Opaque bool
 }
 
 // Figure est ce que la page montre : les deux côtés, et de quoi les cadrer.
@@ -164,7 +168,7 @@ func count(n int) uint32 {
 // octets par nombre, donc tout ce qui suit tombe sur un multiple de quatre, que
 // ces vues exigent.
 func writeModel(w http.ResponseWriter, surfaces []Surface) error {
-	size := 4 + 12*len(surfaces)
+	size := 4 + 16*len(surfaces)
 	for _, s := range surfaces {
 		size += 20*len(s.Mesh.Points) + 12*len(s.Mesh.Triangles)
 	}
@@ -179,6 +183,11 @@ func writeModel(w http.ResponseWriter, surfaces []Surface) error {
 		buf = binary.LittleEndian.AppendUint32(buf, count(len(s.Mesh.Points)))
 		buf = binary.LittleEndian.AppendUint32(buf, count(len(s.Mesh.Triangles)))
 		buf = binary.LittleEndian.AppendUint32(buf, image)
+		var opaque uint32
+		if s.Opaque {
+			opaque = 1
+		}
+		buf = binary.LittleEndian.AppendUint32(buf, opaque)
 	}
 
 	for _, s := range surfaces {

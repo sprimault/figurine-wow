@@ -37,7 +37,10 @@ type Surface struct {
 	// Texture porte m2.TextureNone quand la section n'en désigne aucune. Un
 	// Kind autre que m2.TextureFile dit que l'image existe mais vient du
 	// contexte, et que l'identifiant est nul pour cette raison.
-	Texture   m2.Texture
+	Texture m2.Texture
+	// Opaque reprend m2.Section.Opaque : l'alpha de l'image ne découpe pas
+	// la surface. Ce qui s'imprime n'en dépend pas, seul l'aperçu le lit.
+	Opaque    bool
 	Triangles []Triangle
 }
 
@@ -450,6 +453,7 @@ func (f *Figure) add(m *m2.Model, points, normals []m2.Vec3, visible func(int) b
 		surface := Surface{
 			Triangles: make([]Triangle, len(s.Triangles)),
 			Texture:   m2.Texture{Kind: m2.TextureNone},
+			Opaque:    s.Opaque,
 		}
 		if s.Texture >= 0 {
 			surface.Texture = m.Textures[s.Texture]
