@@ -317,6 +317,32 @@ tombé de l'arme. Au-delà du seuil, le morceau reste séparé et se signale : u
 épaulière réellement flottante vaut mieux annoncée que rattrapée par une barre
 plus visible que le défaut.
 
+**Un socle se pose sous la figurine** quand on le demande, et il n'est pas
+demandé par défaut. Il apporte trois choses qu'aucune correction de pose ne
+remplace : l'adhérence au plateau, là où un personnage ne tient que par deux
+semelles de quelques dizaines de millimètres carrés ; une pièce unique, le
+personnage et son familier cessant d'être des morceaux disjoints une fois pris
+dans la même assise ; et la tenue à l'arrachement, une cheville de trois
+millimètres y résistant mal.
+
+Sa forme suit l'emprise au sol au lieu d'être choisie d'avance. Un chasseur et
+son familier occupent trois cents millimètres de large : le disque qui les
+circonscrirait serait deux fois trop grand, alors que l'enveloppe convexe de ce
+qui touche le sol, dilatée d'une marge, serre au plus près quelle que soit la
+pose. Ne comptent comme posés que les points à moins de cinq millimètres du
+sol — assez pour prendre la semelle et la patte, pas assez pour qu'une arme
+suspendue étale l'assise sur toute sa portée.
+
+**Il entre dans la soupe de facettes, avant la grille**, comme un volume
+trianglé ordinaire. La solidification le fusionne avec les pieds par le même
+chemin que le reste : pas de cas particulier, et la fermeture reste acquise par
+construction. Le coller sur un maillage déjà fermé serait immédiat et romprait
+l'invariant.
+
+Le signalement des morceaux disjoints survit au socle, et c'est voulu : le socle
+ne réunit que ce qui pose au sol, de sorte qu'une pièce réellement suspendue
+continue de se compter à part.
+
 La surface est extraite par *surface nets*. La méthode produit une arête partagée
 par quatre faces quand deux parties se touchent par un coin : ces cellules sont
 comblées avant l'extraction, ce qui garantit un maillage que tout trancheur
