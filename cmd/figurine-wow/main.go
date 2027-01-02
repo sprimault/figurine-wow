@@ -176,6 +176,20 @@ func run(ctx context.Context, c config) error {
 // casque ; en deçà, les pattes du familier restent ouvertes.
 const sealRatio = 150
 
+// bridgeWalls donne en épaisseurs de paroi l'écart jusqu'auquel un morceau
+// isolé est relié au reste : trois millimètres pour le millimètre et demi par
+// défaut.
+//
+// En épaisseurs plutôt qu'en millimètres, parce que c'est l'imprimabilité qui
+// décide ici et non la taille du modèle. Qui demande des parois de trois
+// millimètres imprime gros, et deux de ses parois restent la bonne mesure de
+// ce qu'un pont peut franchir sans se voir.
+//
+// Deux et non davantage : au-delà, le pont devient plus long que large, donc
+// plus visible que le défaut qu'il répare, et un morceau vraiment détaché vaut
+// mieux signalé que rattrapé par une barre.
+const bridgeWalls = 2
+
 // export met la figurine à l'échelle, la ferme et l'écrit, puis la montre si on
 // le demande.
 func export(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, name string, c config) error {
@@ -211,6 +225,7 @@ func export(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, nam
 		Thickness: c.thickness,
 		Seal:      c.height / sealRatio,
 		Relief:    c.relief,
+		Bridge:    bridgeWalls * c.thickness,
 	})
 	if err != nil {
 		return err
