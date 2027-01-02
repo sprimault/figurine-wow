@@ -61,18 +61,46 @@ func TestBaseHugsTheFootprint(t *testing.T) {
 	}
 }
 
-// TestBaseStaysUnderTheFigure garde que le socle se pose sous la figure et ne
-// monte pas dedans : sa hauteur est celle qu'on demande, prise vers le bas.
-func TestBaseStaysUnderTheFigure(t *testing.T) {
+// TestBaseSinksTheFigureHalfway garde que le socle noie le bas de la figure
+// au lieu de se glisser entièrement dessous.
+//
+// C'est ce qui retire les supports sous un orteil ou une griffe. Les deux
+// bornes comptent autant l'une que l'autre : sans noyage rien n'est gagné, et
+// noyé jusqu'au bout il ne resterait rien sous les semelles.
+func TestBaseSinksTheFigureHalfway(t *testing.T) {
 	const height = 3.0
 	figure := legs()
 	floor, _ := Bounds(figure)
 	lo, hi := Bounds(Base(figure, height, Smooth))
-	if math.Abs(hi[2]-floor[2]) > 1e-9 {
-		t.Errorf("dessus du socle à %.3f, sol de la figure à %.3f", hi[2], floor[2])
+	if got := hi[2] - floor[2]; math.Abs(got-height/2) > 1e-9 {
+		t.Errorf("le socle noie la figure de %.3f mm, attendu %.1f", got, height/2)
+	}
+	if got := floor[2] - lo[2]; got < height/2-1e-9 {
+		t.Errorf("%.3f mm sous les semelles, moins que la moitié du socle", got)
 	}
 	if got := hi[2] - lo[2]; math.Abs(got-height) > 1e-9 {
 		t.Errorf("socle haut de %.3f mm, attendu %.1f", got, height)
+	}
+}
+
+// TestBaseAddsOnlyWhatStaysBelow garde que la figurine ne grandit que de ce
+// qui reste sous elle : ce que le socle noie, il ne l'ajoute pas.
+func TestBaseAddsOnlyWhatStaysBelow(t *testing.T) {
+	const height = 3.0
+	plain, err := Solidify(legs(), baseParams())
+	if err != nil {
+		t.Fatal(err)
+	}
+	withBase, err := Solidify(append(legs(), Base(legs(), height, Smooth)...), baseParams())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tall, _ := plain.Drop()
+	short, _ := withBase.Drop()
+	grown := short[2] - tall[2]
+	t.Logf("la figurine gagne %.3f mm", grown)
+	if math.Abs(float64(grown)-height/2) > 0.2 {
+		t.Errorf("%.3f mm de plus, attendu la moitié du socle soit %.1f", grown, height/2)
 	}
 }
 
