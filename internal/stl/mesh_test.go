@@ -278,3 +278,83 @@ func TestPruneLeavesWholePartsAlone(t *testing.T) {
 		t.Errorf("%d points après coup, %d avant : le maillage a été recopié sans raison", len(m.Points), points)
 	}
 }
+
+// refine raffine chaque facette en quatre et repose les sommets nés de la
+// division sur la sphère de rayon r, avec leur normale exacte. Elle fabrique
+// ainsi une surface dont la réponse est connue : l'octaèdre de ball est trop
+// grossier pour mesurer autre chose que ses propres arêtes.
+func refine(facets []Facet, r float64, times int) []Facet {
+	for range times {
+		next := make([]Facet, 0, len(facets)*4)
+		on := func(a, b Point) Point {
+			m := unit(Point{(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2})
+			return Point{m[0] * r, m[1] * r, m[2] * r}
+		}
+		make3 := func(p [3]Point) Facet {
+			f := Facet{Points: p}
+			for k, v := range p {
+				f.Normals[k] = unit(v)
+			}
+			return f
+		}
+		for _, f := range facets {
+			a, b, c := f.Points[0], f.Points[1], f.Points[2]
+			ab, bc, ca := on(a, b), on(b, c), on(c, a)
+			next = append(next,
+				make3([3]Point{a, ab, ca}),
+				make3([3]Point{ab, b, bc}),
+				make3([3]Point{ca, bc, c}),
+				make3([3]Point{ab, bc, ca}),
+			)
+		}
+		facets = next
+	}
+	return facets
+}
+
+// TestCurvedSphereStaysOnItsSurface garde la fidélité du solide à la surface
+// que les normales décrivent. C'est la seule propriété que rien d'autre ne
+// garde ici : TestRandomTriangles garde la fermeture, TestCurvedBallFillsOut
+// garde que la courbure gonfle, aucun ne dit de combien le résultat s'écarte
+// de la forme visée.
+//
+// Une sphère de normales exactes a une réponse connue — le solide doit
+// l'entourer à une demi-épaisseur partout. L'écart mesuré ici vaut quelques
+// centièmes de cellule ; il en valait plus du sixième quand la tolérance de
+// découpage était prise au quart d'une cellule au lieu du pas de
+// quantification, et c'est ce relâchement-là que le test attrape.
+func TestCurvedSphereStaysOnItsSurface(t *testing.T) {
+	const (
+		r     = 10
+		voxel = 0.25
+		thick = 0.5
+	)
+	m, err := Solidify(refine(ball(r), r, 2), Params{Voxel: voxel, Thickness: thick})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, m)
+
+	want := r + thick/2
+	var worst, sum float64
+	for _, p := range m.Points {
+		d := math.Sqrt(float64(p[0])*float64(p[0]) +
+			float64(p[1])*float64(p[1]) + float64(p[2])*float64(p[2]))
+		e := math.Abs(d - want)
+		sum += e
+		worst = math.Max(worst, e)
+	}
+	mean := sum / float64(len(m.Points))
+	t.Logf("écart à la sphère : moyen %.4f mm (%.1f %% de cellule), pire %.4f mm (%.1f %%)",
+		mean, 100*mean/voxel, worst, 100*worst/voxel)
+
+	// Le seuil porte sur la moyenne : un sommet isolé peut tomber sur une
+	// arête de la grille, la forme d'ensemble non. Il est posé entre les deux
+	// valeurs mesurées — 8 % de cellule avec la tolérance dérivée, 20 % avec
+	// le quart de cellule d'avant — assez loin de la première pour qu'un
+	// arrondi ne le déclenche pas, assez loin de la seconde pour qu'un retour
+	// en arrière ne passe pas.
+	if limit := 0.13 * voxel; mean > limit {
+		t.Errorf("écart moyen %.4f mm à la sphère, au-delà des %.4f admis : la tolérance de découpage a été relâchée", mean, limit)
+	}
+}
