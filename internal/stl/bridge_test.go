@@ -63,6 +63,32 @@ func TestBridgeJoinsAFloatingPiece(t *testing.T) {
 	}
 }
 
+// TestBridgeWeldsTheWholeContact garde que la soudure suit toute la longueur
+// où les deux pièces se frôlent, et non le seul point le plus proche.
+//
+// La différence ne se voit pas au nombre de morceaux, qui tombe à un dans les
+// deux cas, mais à la matière posée : un trait d'une épaisseur de paroi pèse
+// une fraction de millimètre cube, un contact le long de deux faces qui se
+// font face en pèse des dizaines. C'est cette matière-là qui tient la pièce
+// autrement qu'en porte-à-faux.
+func TestBridgeWeldsTheWholeContact(t *testing.T) {
+	facets := append(brick(Point{0, 0, 0}, Point{6, 20, 20}),
+		brick(Point{7, 2, 2}, Point{9, 18, 18})...)
+	loose, err := Solidify(facets, bridgeParams(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined, err := Solidify(facets, bridgeParams(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	added := check(t, joined) - check(t, loose)
+	t.Logf("%.2f mm³ de soudure", added)
+	if added < 5 {
+		t.Errorf("%.2f mm³ posés : la soudure tient en un point au lieu de suivre le contact", added)
+	}
+}
+
 // TestBridgeLeavesAStandingPieceAlone garde la limite qui sépare l'éclat de la
 // pièce voulue. Les deux pavés descendent au même sol, donc les deux posent
 // sur le plateau et s'impriment tels quels — c'est la situation d'un familier
@@ -77,6 +103,28 @@ func TestBridgeLeavesAStandingPieceAlone(t *testing.T) {
 	check(t, m)
 	if n := m.Parts(); n != 2 {
 		t.Errorf("%d morceaux, attendu 2 : une pièce posée au sol a été soudée sans raison", n)
+	}
+}
+
+// TestBridgeReachesTheFullThreshold garde la portée annoncée, aux réglages
+// d'usine et non à ceux, plus fins, des autres relevés.
+//
+// Le cas vient d'un vrai personnage : la partie libre de l'arc d'un chasseur
+// passait à deux millimètres et demi du reste, donc bien sous les trois
+// millimètres du seuil, et n'était pourtant pas rejointe. Un écart qui tient
+// dans le seuil doit être franchi, sans quoi le seuil ne veut rien dire.
+func TestBridgeReachesTheFullThreshold(t *testing.T) {
+	// Quatre millimètres entre les deux pavés, moins l'épaisseur que la
+	// fermeture ajoute de part et d'autre : deux et demi d'écart réel.
+	facets := append(brick(Point{0, 0, 0}, Point{6, 6, 6}),
+		brick(Point{10, 2, 2}, Point{12, 4, 4})...)
+	m, err := Solidify(facets, Params{Voxel: 0.3, Thickness: 1.5, Bridge: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, m)
+	if n := m.Parts(); n != 1 {
+		t.Errorf("%d morceaux, attendu 1 : un écart de 2,5 mm n'a pas été franchi sous un seuil de 3", n)
 	}
 }
 

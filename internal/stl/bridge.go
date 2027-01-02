@@ -120,35 +120,56 @@ func (g *grid) spread(seen mask, seed int) (size, floor int) {
 	return size, floor
 }
 
-// link pose un pont entre le morceau qui contient seed et le plus proche des
-// autres, s'il en trouve un à moins de reach cellules. Il rend vrai quand le
-// pont est posé.
+// link soude au reste le morceau qui contient seed, partout où les deux se
+// frôlent à moins de reach cellules. Il rend vrai quand quelque chose a été
+// soudé.
+//
+// Partout, et non au seul endroit le plus proche : une pièce détachée d'un
+// objet longe en général celui dont elle s'est détachée, et le relevé le
+// confirme — la partie libre de l'arc d'un chasseur côtoyait le bras sur trois
+// centimètres de haut. Un trait unique entre les deux points les plus proches
+// tient cette pièce par un bout, donc en porte-à-faux : une poussée de
+// quelques dizaines de grammes sur son extrémité suffirait à le rompre. Réparti
+// sur toute la longueur où les deux se côtoient, le même contact ne travaille
+// plus en flexion, et il ressemble à ce qu'il répare au lieu d'une tige
+// rapportée.
+//
+// Chaque point de contact reçoit sa propre soudure, celle que weld pose, au
+// lieu que la zone entière soit comblée d'un bloc. Une zone comblée suivrait
+// le creux entre les deux pièces et le remplirait jusqu'à la gorge, là où
+// des soudures distinctes laissent passer le jour entre elles et gardent à
+// l'ensemble la silhouette de deux pièces qui se touchent.
 func (g *grid) link(seed, cells, reach int) bool {
 	part := newMask(cells)
 	g.spread(part, seed)
-	// Seules les cellules au contact du vide peuvent porter un pont : le
-	// cœur d'un morceau est plus loin de tout que sa peau, et l'y chercher
-	// coûterait son volume pour un résultat que la peau donne déjà.
+	// Le halo du reste ne sert qu'à filtrer : sans lui, il faudrait fouiller
+	// un cube de neuf mille cellules autour de chacune des dizaines de
+	// milliers de cellules de peau du morceau, presque toujours pour rien.
+	near := g.halo(func(i int) bool { return !g.empty.get(i) && !part.get(i) }, reach, cells)
 	edge := g.rim(part.get, func(j int) bool { return g.empty.get(j) })
 
-	best, from, to := reach*reach+1, -1, -1
+	welded := false
 	for _, i := range edge {
 		x, y, z := g.at(int(i))
-		// Le rayon suit la meilleure distance trouvée : chaque pont
-		// rapproché rétrécit le cube fouillé pour toutes les cellules
-		// suivantes, et la recherche s'effondre après les premières.
-		r := int(math.Sqrt(float64(best - 1)))
-		for dz := -r; dz <= r; dz++ {
+		within := false
+		g.neighbours(x, y, z, func(j int) {
+			within = within || near.get(j)
+		})
+		if !within {
+			continue
+		}
+		best, to := reach*reach+1, -1
+		for dz := -reach; dz <= reach; dz++ {
 			nz := z + dz
 			if nz < 0 || nz >= g.n[2] {
 				continue
 			}
-			for dy := -r; dy <= r; dy++ {
+			for dy := -reach; dy <= reach; dy++ {
 				ny := y + dy
 				if ny < 0 || ny >= g.n[1] {
 					continue
 				}
-				for dx := -r; dx <= r; dx++ {
+				for dx := -reach; dx <= reach; dx++ {
 					nx := x + dx
 					if nx < 0 || nx >= g.n[0] {
 						continue
@@ -161,23 +182,22 @@ func (g *grid) link(seed, cells, reach int) bool {
 					if g.empty.get(j) || part.get(j) {
 						continue
 					}
-					best, from, to = d, int(i), j
+					best, to = d, j
 				}
 			}
 		}
+		if to >= 0 {
+			g.weld(int(i), to)
+			welded = true
+		}
 	}
-	if from < 0 {
-		return false
-	}
-	g.weld(from, to)
-	return true
+	return welded
 }
 
 // weld remplit de matière la capsule qui joint les centres de deux cellules.
 //
-// Son rayon est la demi-épaisseur, donc le pont sort exactement à l'épaisseur
-// minimale des parois : c'est le moins de matière qui s'imprime, et le moins
-// qui se voie.
+// Son rayon est la demi-épaisseur, donc la soudure sort exactement à
+// l'épaisseur minimale des parois : le moins de matière qui s'imprime.
 func (g *grid) weld(from, to int) {
 	ax, ay, az := g.at(from)
 	bx, by, bz := g.at(to)
@@ -218,6 +238,27 @@ func (g *grid) weld(from, to int) {
 			}
 		}
 	}
+}
+
+// halo rend les cellules vides qu'on atteint en s'éloignant d'au plus steps
+// cellules d'une région, celle que inside retient.
+//
+// La vague part du bord de la région et non de son volume : l'intérieur d'un
+// morceau ne propage rien, et le verser en entier coûterait plusieurs
+// gigaoctets sur une grande figurine.
+func (g *grid) halo(inside func(int) bool, steps, cells int) mask {
+	out := newMask(cells)
+	wave := g.rim(inside, func(j int) bool { return g.empty.get(j) })
+	for step := 0; step < steps && len(wave) > 0; step++ {
+		wave = g.advance(wave, func(j int) bool {
+			if !g.empty.get(j) || out.get(j) {
+				return false
+			}
+			out.set(j)
+			return true
+		})
+	}
+	return out
 }
 
 // at rend les trois coordonnées d'une cellule depuis son indice.

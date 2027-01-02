@@ -297,8 +297,17 @@ dans le trancheur.
 
 Le comblement des creux ne peut pas s'en charger : il agit partout, et l'élargir
 assez pour franchir l'écart souderait ailleurs des pièces qui doivent rester
-distinctes. Le pont ne s'adresse qu'à un morceau qui ne touche rien, et ne fait
-qu'ajouter de la matière, donc la fermeture reste acquise.
+distinctes. La soudure ne s'adresse qu'à un morceau qui ne touche rien, et ne
+fait qu'ajouter de la matière, donc la fermeture reste acquise.
+
+**Elle se fait partout où les deux se frôlent**, et non au seul endroit où ils
+sont le plus proches. Une pièce détachée longe en général celle dont elle s'est
+détachée : la partie libre de l'arc d'un chasseur côtoyait son bras sur trois
+centimètres de haut. Un trait unique entre les deux points les plus proches la
+tiendrait par un bout, donc en porte-à-faux, et quelques dizaines de grammes
+appliquées à son extrémité suffiraient à le rompre. Répartie sur toute la
+longueur du contact, la même matière ne travaille plus en flexion, et la pièce
+paraît tenue plutôt que rapportée.
 
 **Ce qui pose au sol n'est pas relié.** Une pièce qui descend jusqu'au plateau
 s'imprime telle quelle, et c'est aussi ce qui distingue l'éclat de la pièce
