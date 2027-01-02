@@ -183,8 +183,12 @@ donne pas un ; les multiplier rendrait des bêtes plusieurs fois plus hautes que
 le joueur. **Un facteur nul vaut un** : la colonne est laissée à zéro sur les
 créatures qu'on n'apprivoise pas.
 
-Il se pose au sol, de côté. Pattes et pieds sont à l'origine de leur modèle, ce
-qui donne un sol commun, et les deux regardent dans la même direction. Aucune
+Il se pose au sol, de côté, et les deux regardent dans la même direction. Ce
+sol se mesure sur la surface courbée, et non sur les sommets des modèles : la
+fermeture bombe chaque facette d'après les normales de ses coins, et le
+renflement passe le millimètre sous une patte là où il est négligeable sous une
+semelle. Prendre les sommets laissait le personnage en l'air d'autant une fois
+la figurine posée. Aucune
 mise à l'échelle ne les sépare : **l'agrandissement final s'applique aux deux**,
 et c'est lui qui leur rend le rapport de taille qu'ils ont en jeu. La hauteur
 demandée reste celle du personnage.

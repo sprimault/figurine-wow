@@ -121,6 +121,10 @@ reste en français : il n'est jamais publié.
   des textures était échantillonné plus grossièrement que le motif qu'il porte :
   la fourrure rayée d'un familier sortait en plis confus au lieu de ses rayures.
   La figurine met environ moitié plus de temps à se fermer.
+- Le familier et son maître reposent sur le même sol. Il se mesurait sur les
+  sommets des modèles, alors que la fermeture bombe chaque facette : sous une
+  patte ce renflement passe le millimètre, sous une semelle il est négligeable.
+  Le personnage sortait en l'air d'un millimètre, et ne tenait pas au plateau.
 
 ### Sécurité
 
@@ -224,6 +228,10 @@ reste en français : il n'est jamais publié.
   the textures was sampled more coarsely than the pattern it carries: a pet's
   striped fur came out as muddled folds instead of its stripes. Sealing a
   figurine takes about half as long again.
+- A pet and its master now rest on the same ground. It was measured on the
+  models' vertices, while sealing bulges every facet: under a paw that bulge
+  passes a millimetre, under a sole it is negligible. The character came out a
+  millimetre in the air, and would not stick to the plate.
 
 ### Security
 

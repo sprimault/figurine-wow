@@ -104,8 +104,13 @@ func unlessZero(f float64) float64 {
 // taille qu'ils ont en jeu.
 //
 // Le familier va du côté des y croissants, c'est-à-dire à gauche du personnage,
-// qui regarde comme lui vers les x croissants. Les pattes et les pieds sont à
-// l'origine de leur modèle, d'où un sol commun.
+// qui regarde comme lui vers les x croissants.
+//
+// Côté et sol se prennent tous deux sur la figurine entière : le premier pour
+// que le familier ne traverse ni épaulière ni arme, le second parce que ce qui
+// touchera le plateau est la pièce la plus basse, botte comprise. Prendre le
+// corps nu pour référence laissait le familier en l'air de l'épaisseur des
+// semelles.
 func (a *assembler) addPet(p *pet) error {
 	m, err := m2.Load(p.file, a.load)
 	if err != nil {
@@ -130,18 +135,29 @@ func (a *assembler) addPet(p *pet) error {
 	}
 
 	beside := a.figure.sideMax() + petGap - minOf(points, 1)
-	ground := a.figure.BodyMin - minOf(points, 2)
 	for i := range points {
 		points[i][1] += beside
-		points[i][2] += ground
 	}
-	before := a.figure.Count()
+	first, before := len(a.figure.Surfaces), a.figure.Count()
 	// Les sections d'une créature sont dans le groupe 0, montré en toutes
 	// circonstances ; le filtre reste celui du corps, pour la créature qui
 	// réclamerait un groupe comme une pièce d'armure le fait.
 	a.figure.add(m, points, normals, defaultGeoset, p.supply)
 	if a.figure.Count() == before {
 		return fmt.Errorf("aucune section du modèle %d ne se montre", p.file)
+	}
+	// Le sol ne se règle qu'ici, et non sur les points d'avant l'ajout :
+	// l'altitude où une patte touchera dépend du bombement de ses carreaux,
+	// donc de facettes entières, que seules les sections posées portent.
+	// Aligner les sommets laissait le personnage en l'air d'un millimètre,
+	// la courbure creusant davantage sous une patte que sous une semelle.
+	ground := floorOf(a.figure.Surfaces[:first]) - floorOf(a.figure.Surfaces[first:])
+	for _, s := range a.figure.Surfaces[first:] {
+		for i := range s.Triangles {
+			for k := range 3 {
+				s.Triangles[i].Points[k][2] += ground
+			}
+		}
 	}
 	return nil
 }

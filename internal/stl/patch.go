@@ -175,6 +175,48 @@ func (q *patch) bounds(lo, hi *Point) {
 	}
 }
 
+// boundsSteps divise chaque arête pour mesurer la surface d'un carreau. L'écart
+// d'une cubique à son découpage décroît comme le carré du nombre de segments :
+// seize en laissent moins d'un demi-millième du renflement, soit des microns
+// sur une figurine, et coûtent deux cent cinquante-six points par facette.
+const boundsSteps = 16
+
+// Bounds rend la boîte qui contient la surface courbée de ces facettes.
+//
+// Elle ne se confond pas avec celle de leurs sommets. La fermeture courbe
+// chaque facette d'après les normales de ses trois coins, et le carreau qui en
+// sort déborde d'eux d'autant plus que la courbure est forte : sous les pattes
+// d'une créature le débordement passe le millimètre, sous une semelle presque
+// plate il est négligeable. C'est donc cette boîte, et non les sommets, qui dit
+// où la matière se trouvera — ce que demande qui veut poser deux pièces sur un
+// même sol.
+//
+// Elle échantillonne la surface au lieu d'encadrer les points de contrôle,
+// contrairement à ce dont la grille se contente. Les deux réponses diffèrent :
+// l'enveloppe de contrôle majore le renflement, d'autant plus que la courbure
+// est forte. Dimensionner une grille avec un majorant ne coûte que quelques
+// cellules vides, mais poser deux pièces dessus les décale — mesuré à un
+// millimètre et demi entre un familier et son maître, dans le mauvais sens.
+//
+// Sur une tranche vide, lo et hi sortent à l'infini, dans le sens qui laisse
+// correcte toute union ultérieure.
+func Bounds(facets []Facet) (lo, hi Point) {
+	lo = Point{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi = Point{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, f := range facets {
+		q := curve(f)
+		q.each(boundsSteps, 0, func(tr [3]Point) {
+			for _, p := range tr {
+				for k := range 3 {
+					lo[k] = math.Min(lo[k], p[k])
+					hi[k] = math.Max(hi[k], p[k])
+				}
+			}
+		})
+	}
+	return lo, hi
+}
+
 // steps dit en combien de segments diviser chaque arête pour que les facettes
 // plates qui en sortent ne s'écartent plus du carreau de plus de tol.
 //
