@@ -93,12 +93,21 @@ func newGrid(facets []Facet, p Params) (*grid, error) {
 	// les siennes, les reporte, et elles sont oubliées. Un modèle courbé fin
 	// en compte des millions, que la mémoire de travail n'a pas à porter.
 	//
-	// La tolérance est le quart d'une cellule : en deçà, l'écart se perd
-	// dans la quantification de la grille, et diviser plus fin coûte du
-	// temps sans changer le maillage qui en sort.
+	// La tolérance est le pas de quantification du champ, et non une
+	// fraction de cellule : c'est lui qui borne ce qu'affiner peut encore
+	// changer, puisqu'un écart plus fin tombe dans le même niveau et ressort
+	// identique. Une bande plus large quantifie plus grossièrement, donc
+	// relâche la tolérance d'autant — dépendance qu'une fraction de cellule
+	// manquerait.
+	//
+	// maxSteps peut l'empêcher d'être atteinte sur une facette très bombée.
+	// C'est voulu : le plafond protège d'un modèle dont les normales se
+	// contredisent, et ce qu'il coûte alors en fidélité vaut mieux que les
+	// milliers de sous-triangles qu'il évite.
+	tol := g.band / levels
 	for i := range patches {
 		q := &patches[i]
-		q.each(q.steps(p.Voxel/4), p.Relief, g.stamp)
+		q.each(q.steps(tol), p.Relief, g.stamp)
 	}
 	g.flood()
 	g.seal(p.Seal)

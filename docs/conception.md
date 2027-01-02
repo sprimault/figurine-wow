@@ -211,9 +211,17 @@ courbée, sans que des découpages différents ouvrent une fente — et de ne ja
 garder les millions de facettes produites, puisqu'elles sont reportées sur la
 grille puis oubliées.
 
-Le découpage s'arrête quand l'écart au carreau passe sous le quart d'une cellule.
-En deçà, il se perd dans la quantification de la grille : affiner ne changerait
-plus le maillage extrait.
+Le découpage s'arrête quand l'écart au carreau passe sous le pas de
+quantification du champ. En deçà, deux écarts tombent dans le même niveau et
+ressortent identiques : affiner ne changerait plus le maillage extrait. Ce pas
+dépend de l'épaisseur demandée autant que de la résolution, et la tolérance le
+suit ; une fraction de cellule manquerait cette dépendance, et s'est révélée
+quatorze fois trop lâche.
+
+Une facette dont les normales se contredisent — un modèle abîmé, un sommet
+partagé entre deux surfaces qui se coupent — demanderait des milliers de
+sous-triangles pour rien. La division est donc plafonnée, et sur une facette
+très bombée c'est le plafond qui arrête le découpage avant la tolérance.
 
 **Une arête vive n'est pas une courbe.** Sur la tranche d'une lame, les deux
 bouts d'une arête portent les normales des deux faces opposées ; la courber
@@ -423,11 +431,15 @@ figurine tirée de la seule géométrie sort donc étonnamment nue, et c'est ce 
 restait à gagner une fois la résolution cessant d'être le facteur limitant.
 
 Le relief se grave dans le champ de distance, et non en découpant la géométrie
-d'entrée. Le carreau est déjà subdivisé au quart de la cellule pour être
-échantillonné ; chacun de ses points connaît ses coordonnées de texture, donc sa
-profondeur, et s'enfonce le long de sa normale avant d'être reporté sur la
-grille. Rien n'est ajouté en entrée, et la finesse du relief est exactement
-celle de ce qui s'imprime.
+d'entrée. Le carreau est déjà subdivisé pour être échantillonné ; chacun de ses
+points connaît ses coordonnées de texture, donc sa profondeur, et s'enfonce le
+long de sa normale avant d'être reporté sur la grille. Rien n'est ajouté en
+entrée, et la finesse du relief est exactement celle de ce qui s'imprime.
+
+**C'est donc la tolérance de découpage qui décide de la finesse de la gravure**,
+et pas seulement de la fidélité d'une courbe. Trop lâche, le relief est
+échantillonné plus grossièrement que le motif qu'il porte, et une fourrure rayée
+ressort en plis confus au lieu de ses rayures.
 
 **La gravure ne fait qu'enlever.** Une bosse créerait un surplomb, donc un
 support à poser pour un détail de surface ; un creux n'en crée aucun. C'est

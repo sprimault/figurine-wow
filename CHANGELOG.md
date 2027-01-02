@@ -116,6 +116,11 @@ reste en français : il n'est jamais publié.
   comme un éclat, sa longueur ne le rendant pas imprimable. Une figurine sortait
   en neuf morceaux quand huit étaient des débris de moins d'un cinquième de
   millimètre d'épaisseur.
+- Le découpage des facettes courbées s'arrête au pas de quantification du champ
+  et non au quart d'une cellule, valeur quatorze fois trop lâche. Le relief tiré
+  des textures était échantillonné plus grossièrement que le motif qu'il porte :
+  la fourrure rayée d'un familier sortait en plis confus au lieu de ses rayures.
+  La figurine met environ moitié plus de temps à se fermer.
 
 ### Sécurité
 
@@ -214,6 +219,11 @@ reste en français : il n'est jamais publié.
   with one dimension below the wall thickness is dropped as a speck, its length
   not making it printable. One figurine came out in nine pieces when eight were
   shards less than a fifth of a millimetre thick.
+- Curved facets are now split down to the field's quantisation step rather than
+  to a quarter of a cell, a value fourteen times too loose. Relief taken from
+  the textures was sampled more coarsely than the pattern it carries: a pet's
+  striped fur came out as muddled folds instead of its stripes. Sealing a
+  figurine takes about half as long again.
 
 ### Security
 
