@@ -288,6 +288,26 @@ La contrepartie, elle, est inévitable : une boule qui longe une paroi n'atteint
 pas le fond d'un angle rentrant, qui reçoit un congé de son rayon. C'est le seul
 endroit où la méthode s'écarte du modèle.
 
+**Un morceau qui ne tient à rien est relié au reste**, tant que l'écart reste
+sous deux épaisseurs de paroi. Un modèle du jeu n'a aucune raison d'être d'un
+seul tenant : la corde d'un arc, une lame rapportée, une boucle sont des
+surfaces séparées que rien n'oblige à se toucher, puisqu'à l'écran il suffit
+qu'elles se recouvrent. Ce qui passe inaperçu de loin donne une pièce en l'air
+dans le trancheur.
+
+Le comblement des creux ne peut pas s'en charger : il agit partout, et l'élargir
+assez pour franchir l'écart souderait ailleurs des pièces qui doivent rester
+distinctes. Le pont ne s'adresse qu'à un morceau qui ne touche rien, et ne fait
+qu'ajouter de la matière, donc la fermeture reste acquise.
+
+**Ce qui pose au sol n'est pas relié.** Une pièce qui descend jusqu'au plateau
+s'imprime telle quelle, et c'est aussi ce qui distingue l'éclat de la pièce
+qu'on a voulue séparée : le familier d'un chasseur se tient à quelques
+millimètres de son maître, et rien d'autre ne dirait qu'il n'est pas un morceau
+tombé de l'arme. Au-delà du seuil, le morceau reste séparé et se signale : une
+épaulière réellement flottante vaut mieux annoncée que rattrapée par une barre
+plus visible que le défaut.
+
 La surface est extraite par *surface nets*. La méthode produit une arête partagée
 par quatre faces quand deux parties se touchent par un coin : ces cellules sont
 comblées avant l'extraction, ce qui garantit un maillage que tout trancheur

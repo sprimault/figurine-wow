@@ -19,6 +19,7 @@ type Params struct {
 	Thickness float64 // épaisseur minimale des parois, en mm
 	Seal      float64 // rayon de comblage des creux, en mm
 	Relief    float64 // profondeur maximale de la gravure, en mm
+	Bridge    float64 // écart jusqu'auquel un morceau isolé est relié, en mm
 }
 
 // maxCells borne la mémoire de travail à un peu plus d'un gigaoctet.
@@ -111,6 +112,10 @@ func newGrid(facets []Facet, p Params) (*grid, error) {
 	}
 	g.flood()
 	g.seal(p.Seal)
+	// Le pontage vient après le comblement, qui peut avoir réuni de
+	// lui-même deux morceaux proches, et avant la séparation, dont le
+	// travail doit porter sur la matière définitive.
+	g.bridge(p.Bridge)
 	g.separate()
 	return g, nil
 }
