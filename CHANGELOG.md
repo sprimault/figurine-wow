@@ -28,7 +28,9 @@ reste en français : il n'est jamais publié.
 - Un morceau qui ne touche rien est relié au reste quand l'écart reste sous deux
   épaisseurs de paroi. Les surfaces d'un modèle du jeu n'ont pas à se toucher,
   il leur suffit de se recouvrir à l'écran : une partie de l'arc d'un chasseur
-  flottait à deux millimètres et demi du reste. Ce qui pose au plateau n'est pas
+  flottait à deux millimètres et demi du reste. La soudure suit toute la
+  longueur où les deux se côtoient plutôt que leur seul point le plus proche,
+  sans quoi la pièce tiendrait en porte-à-faux. Ce qui pose au plateau n'est pas
   relié, et ce qui est trop loin reste signalé.
 - Maillage STL fermé, avec une épaisseur minimale.
 - Les pièces dont le relief n'est qu'une texture sont nommées, au lieu d'être
@@ -147,8 +149,10 @@ reste en français : il n'est jamais publié.
 - A piece that touches nothing is joined to the rest when the gap stays below
   two wall thicknesses. A game model's surfaces need not touch, overlapping on
   screen is enough: part of a hunter's bow floated two and a half millimetres
-  from the rest. What stands on the plate is left alone, and what is too far
-  away is still reported.
+  from the rest. The weld follows the whole length where the two run alongside
+  each other rather than their single closest point, without which the piece
+  would be held in cantilever. What stands on the plate is left alone, and what
+  is too far away is still reported.
 - Closed STL mesh, with a minimum thickness.
 - Pieces whose relief is only a texture are named instead of silently skipped.
 - Specks thinner than the minimum thickness are dropped from the mesh and
