@@ -44,6 +44,7 @@ Options :
 type config struct {
 	game, region, install, from, out string
 	height, thickness, voxel, relief float64
+	base                             float64
 	noWeapons, noHelmet, noCloak     bool
 	noPet, preview, serve            bool
 	name                             string
@@ -70,6 +71,7 @@ func start() int {
 	flag.Float64Var(&c.thickness, "epaisseur", 1.5, "épaisseur minimale des parois en mm")
 	flag.Float64Var(&c.voxel, "resolution", 0.3, "finesse du maillage en mm")
 	flag.Float64Var(&c.relief, "relief", 1.2, "profondeur de la gravure tirée des textures en mm, 0 pour une surface lisse")
+	flag.Float64Var(&c.base, "socle", 0, "épaisseur en mm d'un socle sous la figurine, 0 pour aucun ; s'ajoute à la hauteur")
 	flag.BoolVar(&c.noWeapons, "sans-armes", false, "ne pas mettre les armes en main ; s'inscrit dans la fiche")
 	flag.BoolVar(&c.noHelmet, "sans-casque", false, "retirer le casque, comme le joueur qui le masque en jeu ; s'inscrit dans la fiche")
 	flag.BoolVar(&c.noCloak, "sans-cape", false, "retirer la cape, comme le joueur qui la masque en jeu ; s'inscrit dans la fiche")
@@ -219,6 +221,12 @@ func export(ctx context.Context, src *gamedata.Source, fig *figurine.Figure, nam
 			}
 			soup = append(soup, face)
 		}
+	}
+	// Le socle entre dans la soupe comme un volume ordinaire : la
+	// solidification le fusionne avec les pieds par le même chemin que le
+	// reste, et la fermeture n'a pas de cas particulier à traiter.
+	if base := stl.Base(soup, c.base); base != nil {
+		soup = append(soup, base...)
 	}
 	mesh, err := stl.Solidify(soup, stl.Params{
 		Voxel:     c.voxel,

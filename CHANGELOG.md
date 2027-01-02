@@ -32,6 +32,10 @@ reste en français : il n'est jamais publié.
   longueur où les deux se côtoient plutôt que leur seul point le plus proche,
   sans quoi la pièce tiendrait en porte-à-faux. Ce qui pose au plateau n'est pas
   relié, et ce qui est trop loin reste signalé.
+- Un socle sous la figurine, par `-socle` en millimètres ; aucun par défaut. Sa
+  forme suit l'emprise au sol plutôt qu'un disque qui la circonscrirait, et il
+  entre dans le maillage avant la solidification, si bien que le personnage et
+  son familier sortent d'une seule pièce.
 - Maillage STL fermé, avec une épaisseur minimale.
 - Les pièces dont le relief n'est qu'une texture sont nommées, au lieu d'être
   passées sous silence.
@@ -153,6 +157,10 @@ reste en français : il n'est jamais publié.
   each other rather than their single closest point, without which the piece
   would be held in cantilever. What stands on the plate is left alone, and what
   is too far away is still reported.
+- A base under the figurine, through `-socle` in millimetres; none by default.
+  Its shape follows the footprint rather than a disc circumscribing it, and it
+  joins the mesh before solidification, so the character and its pet come out
+  as a single piece.
 - Closed STL mesh, with a minimum thickness.
 - Pieces whose relief is only a texture are named instead of silently skipped.
 - Specks thinner than the minimum thickness are dropped from the mesh and
