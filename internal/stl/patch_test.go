@@ -240,3 +240,55 @@ func TestCurvedBallFillsOut(t *testing.T) {
 		t.Errorf("volume %.0f, au-delà des %.0f de la sphère", got, sphere)
 	}
 }
+
+// TestBoundsMeasuresTheSurfaceNotItsHull sépare les deux encadrements du
+// carreau, que rien ne distinguait tant qu'un seul appelant existait.
+//
+// bounds prend l'enveloppe des dix points de contrôle : elle contient la
+// surface, ce dont la grille se contente puisqu'une marge ne lui coûte que des
+// cellules vides. Bounds mesure la surface elle-même, parce que poser deux
+// pièces sur un majorant les décale d'autant plus que leur courbure diffère —
+// un millimètre et demi entre un familier et son maître, constaté en prenant
+// l'enveloppe pour la réponse.
+func TestBoundsMeasuresTheSurfaceNotItsHull(t *testing.T) {
+	// Trois sommets dans un même plan, normales divergentes et tournées vers
+	// le bas : le coussinet d'une patte, dont la surface passe sous ses coins.
+	f := Facet{
+		Points: [3]Point{{0, 0, 0}, {4, 0, 0}, {0, 4, 0}},
+		Normals: [3]Point{unit(Point{-1, -1, -1}), unit(Point{1, -1, -1}),
+			unit(Point{-1, 1, -1})},
+	}
+	lo, _ := Bounds([]Facet{f})
+	q := curve(f)
+	dense := math.Inf(1)
+	q.each(128, 0, func(tr [3]Point) {
+		for _, p := range tr {
+			dense = math.Min(dense, p[2])
+		}
+	})
+	if math.Abs(lo[2]-dense) > 1e-4 {
+		t.Errorf("Bounds rend %.6f, la surface descend à %.6f : l'échantillonnage manque le bas", lo[2], dense)
+	}
+	hull := Point{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi := Point{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	q.bounds(&hull, &hi)
+	if hull[2] >= dense-1e-6 {
+		t.Fatalf("enveloppe à %.6f, surface à %.6f : les deux coïncident, le relevé ne garde rien", hull[2], dense)
+	}
+	if lo[2] <= hull[2]+1e-6 {
+		t.Errorf("Bounds rend %.6f, aussi bas que l'enveloppe %.6f : c'est elle qui répond", lo[2], hull[2])
+	}
+}
+
+// TestBoundsOfNothingUnitesCleanly garde ce que la godoc promet du lot vide.
+// Le neutre importe plus que l'élégance : rendre deux points nuls ferait
+// passer l'origine pour une altitude mesurée, et un appelant qui unit plusieurs
+// lots poserait sa figurine dessus.
+func TestBoundsOfNothingUnitesCleanly(t *testing.T) {
+	lo, hi := Bounds(nil)
+	for k := range 3 {
+		if !math.IsInf(lo[k], 1) || !math.IsInf(hi[k], -1) {
+			t.Errorf("axe %d : %v..%v, attendu +Inf..-Inf", k, lo[k], hi[k])
+		}
+	}
+}

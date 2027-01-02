@@ -55,6 +55,10 @@ type testSection struct {
 	// une image que le modèle porterait lui-même, et comme aucun modèle
 	// d'essai n'en a, une section à zéro sort sans couleur.
 	kind int
+	// normals donne la direction de surface de chacun des trois sommets.
+	// Laissée à zéro, la section reste une facette plate : seule celle qui
+	// éprouve la courbure a besoin de les poser.
+	normals [3]m2.Vec3
 }
 
 // put écrit des valeurs petit-boutistes à une position.
@@ -160,7 +164,7 @@ func model(files map[int][]byte, id, skel int, bones []testBone, attachments []m
 			if c > 0 {
 				p[c-1] += 0.1
 			}
-			put(v, 0, f32(p), [4]uint8{255}, [4]uint8{uint8(sec.bone)})
+			put(v, 0, f32(p), [4]uint8{255}, [4]uint8{uint8(sec.bone)}, f32(sec.normals[c]))
 			vertices = append(vertices, v...)
 			indices = append(indices, uint16(len(indices)))
 		}
@@ -357,7 +361,12 @@ func source(t *testing.T, skel int) *gamedata.Source {
 	model(files, 2800, 0, plain, nil, mark(8))
 	// Le familier est loin des autres marques : son emplacement ne doit pas
 	// pouvoir coïncider avec celui d'une pièce d'armure.
-	model(files, 3100, 0, plain, nil, []testSection{{at: m2.Vec3{20, 0, 0}, kind: m2.TextureMonster}})
+	// Le familier porte des normales divergentes et tournées vers le bas,
+	// comme le coussinet d'une patte : sa facette est plate, mais la surface
+	// qu'elle décrit passe sous ses trois sommets. C'est le seul modèle
+	// d'essai à en avoir, et c'est ce qui rend le sol commun mesurable.
+	model(files, 3100, 0, plain, nil, []testSection{{at: m2.Vec3{20, 0, 0}, kind: m2.TextureMonster,
+		normals: [3]m2.Vec3{{-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}}}})
 	// Os dans un autre ordre que ceux du corps : le bras vient en premier.
 	model(files, 2400, 0, []testBone{{parent: -1, crc: 2, pivot: m2.Vec3{0, 0, 5}}}, nil, []testSection{
 		{geoset: 1802, at: m2.Vec3{7, 0, 5}}, {geoset: 1801, at: m2.Vec3{8, 0, 5}},
@@ -435,6 +444,19 @@ func same(t *testing.T, got map[int]bool, want ...int) {
 func has(f *Figure, want m2.Vec3) bool {
 	for tr := range f.All() {
 		if d := tr.Points[0].Sub(want); math.Sqrt(d.Dot(d)) < 1e-3 {
+			return true
+		}
+	}
+	return false
+}
+
+// hasBeside cherche une pièce par le seul placement latéral de son premier
+// sommet. Son altitude dépend du bombement des carreaux et ne se calcule pas
+// de tête ; la garder ici mêlerait deux propriétés dans un même relevé.
+func hasBeside(f *Figure, x, y float64) bool {
+	for tr := range f.All() {
+		p := tr.Points[0]
+		if math.Abs(p[0]-x) < 1e-3 && math.Abs(p[1]-y) < 1e-3 {
 			return true
 		}
 	}
@@ -548,11 +570,60 @@ func TestPetBesideCharacter(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			at := m2.Vec3{30, 0.1 + petGap, 0}
-			if got := has(f, at); got != c.present {
-				t.Errorf("familier en %v : %v, attendu %v", at, got, c.present)
+			x, y := 30.0, 0.1+petGap
+			if got := hasBeside(f, x, y); got != c.present {
+				t.Errorf("familier en x=%v y=%v : %v, attendu %v", x, y, got, c.present)
 			}
 		})
+	}
+}
+
+// TestPetStandsOnTheBodyFloor garde le sol commun là où il se joue vraiment :
+// sur la matière, et non sur les sommets.
+//
+// Une patte est un coussinet, donc une facette presque plate aux normales très
+// divergentes ; la fermeture la courbe et la surface passe sous ses trois
+// coins. Aligner les sommets laissait donc le familier enfoncé d'autant, et le
+// personnage en l'air une fois le tout posé — un millimètre mesuré sur un
+// chasseur, assez pour que rien n'adhère au plateau.
+//
+// Le relevé compare deux planchers courbés plutôt qu'une altitude écrite en
+// dur : c'est la coïncidence qui est la propriété, et elle ne dépend d'aucun
+// chiffre qu'il faudrait reprendre à chaque retouche des modèles d'essai.
+func TestPetStandsOnTheBodyFloor(t *testing.T) {
+	ch := &blizzard.Character{Race: 2, Class: blizzard.ClassHunter,
+		Pet: &blizzard.Pet{Display: 60000, Name: "Bête", Species: "Chat"}}
+	f, err := Build(context.Background(), source(t, 0), ch, Options{Pet: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var beast, rest []Surface
+	for _, s := range f.Surfaces {
+		if s.Texture.Kind == m2.TextureMonster {
+			beast = append(beast, s)
+		} else {
+			rest = append(rest, s)
+		}
+	}
+	if len(beast) == 0 {
+		t.Fatal("aucune surface de familier : le relevé ne garde rien")
+	}
+	floor, man := floorOf(beast), floorOf(rest)
+	if math.Abs(floor-man) > 1e-9 {
+		t.Errorf("familier posé à %.6f, personnage à %.6f : les deux ne partagent pas leur sol", floor, man)
+	}
+	// Et le bombement existe bien, sans quoi le relevé ci-dessus tiendrait
+	// aussi avec un alignement des sommets et ne garderait plus rien.
+	low := math.Inf(1)
+	for _, s := range beast {
+		for _, tr := range s.Triangles {
+			for _, p := range tr.Points {
+				low = math.Min(low, p[2])
+			}
+		}
+	}
+	if low-floor < 1e-6 {
+		t.Errorf("sommets du familier à %.6f pour un sol à %.6f : la facette ne bombe pas, le relevé est creux", low, floor)
 	}
 }
 

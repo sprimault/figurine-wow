@@ -15,6 +15,7 @@ import (
 	"github.com/sprimault/figurine-wow/internal/blizzard"
 	"github.com/sprimault/figurine-wow/internal/gamedata"
 	"github.com/sprimault/figurine-wow/internal/m2"
+	"github.com/sprimault/figurine-wow/internal/stl"
 )
 
 // Triangle est exprimé dans le repère du jeu : z vers le haut, en mètres
@@ -271,6 +272,30 @@ func (a *assembler) addBody() error {
 		}
 	}
 	return nil
+}
+
+// floorOf rend l'altitude la plus basse qu'atteindra la matière de ces
+// surfaces, bombement des carreaux compris. C'est `stl` qui sait courber, donc
+// c'est lui qui répond : refaire le calcul ici le dédoublerait, et les deux
+// copies divergeraient au premier changement de la règle de courbure.
+func floorOf(surfaces []Surface) float64 {
+	n := 0
+	for _, s := range surfaces {
+		n += len(s.Triangles)
+	}
+	soup := make([]stl.Facet, 0, n)
+	for _, s := range surfaces {
+		for _, t := range s.Triangles {
+			var f stl.Facet
+			for k := range 3 {
+				f.Points[k] = stl.Point(t.Points[k])
+				f.Normals[k] = stl.Point(t.Normals[k])
+			}
+			soup = append(soup, f)
+		}
+	}
+	lo, _ := stl.Bounds(soup)
+	return lo[2]
 }
 
 // attachment désigne la main ou le bras qui porte l'objet, -1 pour le reste.
