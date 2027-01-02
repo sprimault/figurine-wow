@@ -35,7 +35,9 @@ reste en français : il n'est jamais publié.
 - Un socle sous la figurine, par `-socle` en millimètres ; aucun par défaut. Sa
   forme suit l'emprise au sol plutôt qu'un disque qui la circonscrirait, et il
   entre dans le maillage avant la solidification, si bien que le personnage et
-  son familier sortent d'une seule pièce.
+  son familier sortent d'une seule pièce. Il noie le bas de la figurine de la
+  moitié de son épaisseur : un orteil ou une griffe n'est plus en porte-à-faux,
+  et la hauteur ne gagne que ce qui reste dessous.
 - Quatre habillages de socle, par `-socle-dessin` : `lisse`, `dalles`, `rocher`
   et `gradin`. Ils travaillent la surface et laissent le contour suivre
   l'emprise, un dessin ne coûtant ainsi aucune largeur.
@@ -163,7 +165,9 @@ reste en français : il n'est jamais publié.
 - A base under the figurine, through `-socle` in millimetres; none by default.
   Its shape follows the footprint rather than a disc circumscribing it, and it
   joins the mesh before solidification, so the character and its pet come out
-  as a single piece.
+  as a single piece. It sinks the bottom of the figurine by half its thickness:
+  a toe or a claw no longer overhangs, and the height only gains what stays
+  underneath.
 - Four base designs, through `-socle-dessin`: `lisse`, `dalles`, `rocher` and
   `gradin`. They work the surface and let the outline follow the footprint, so
   a design costs no width.

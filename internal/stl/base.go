@@ -25,6 +25,14 @@ const (
 	// son dessus. Le flanc s'incline au lieu de tomber droit, ce qui élargit
 	// l'accroche sans épaissir la silhouette.
 	baseFlare = 0.5
+	// baseSink est la part de la hauteur dont le socle monte au-dessus du
+	// plan de pose, et donc dont il noie le bas de la figurine.
+	//
+	// La moitié, et pas un réglage de plus : en deçà, rien n'est gagné sur
+	// les supports ; au-delà, il resterait sous les semelles moins que
+	// l'épaisseur minimale d'une paroi. La moitié tient les deux bouts
+	// quelle que soit l'épaisseur demandée.
+	baseSink = 0.5
 	// rounding est le nombre de segments par coin. L'enveloppe d'une pose
 	// est anguleuse ; la dilater par un disque arrondit ses sommets, et seize
 	// segments suffisent à ce qu'on ne lise plus le polygone.
@@ -65,10 +73,17 @@ func Base(facets []Facet, height float64, d Design) []Facet {
 	if len(top) < 3 {
 		return nil
 	}
+	// Le socle monte au-dessus du plan de pose au lieu de se glisser
+	// entièrement dessous : ce qui passe sous son dessus — orteils, griffes,
+	// bas d'un pan de tissu — cesse d'être en porte-à-faux, et c'est là que
+	// le trancheur posait les supports les plus pénibles à retirer. La
+	// figurine ne bouge pas pour autant, et la hauteur totale ne gagne que
+	// ce qui reste sous elle.
+	rest := ground + height*baseSink
 	if d == Step {
-		return stepped(top, ground, height)
+		return stepped(top, rest, height)
 	}
-	return extrude(top, offset(top, height*baseFlare), ground, ground-height, d.carve())
+	return extrude(top, offset(top, height*baseFlare), rest, rest-height, d.carve())
 }
 
 // hull rend l'enveloppe convexe d'un nuage de points, dans le sens direct.

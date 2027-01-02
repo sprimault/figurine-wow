@@ -333,6 +333,17 @@ pose. Ne comptent comme posés que les points à moins de cinq millimètres du
 sol — assez pour prendre la semelle et la patte, pas assez pour qu'une arme
 suspendue étale l'assise sur toute sa portée.
 
+**Il monte au-dessus du plan de pose et noie le bas de la figurine**, de la
+moitié de son épaisseur. Ce qui passe sous son dessus — un orteil, une griffe,
+le bas d'un pan de tissu — cesse d'être en porte-à-faux, et ce sont là les
+supports les plus pénibles à retirer, courts et logés dans des recoins. La
+figurine ne bouge pas pour autant : c'est l'assise qui monte autour d'elle, et
+la hauteur totale ne gagne que ce qui reste en dessous.
+
+La moitié, et non un réglage de plus : en deçà, rien n'est gagné sur les
+supports ; au-delà, il resterait sous les semelles moins que l'épaisseur
+minimale d'une paroi.
+
 **Il entre dans la soupe de facettes, avant la grille**, comme un volume
 trianglé ordinaire. La solidification le fusionne avec les pieds par le même
 chemin que le reste : pas de cas particulier, et la fermeture reste acquise par
