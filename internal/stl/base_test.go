@@ -31,7 +31,7 @@ func TestBaseJoinsWhatOnlyTheFloorShared(t *testing.T) {
 	if n := loose.Parts(); n != 2 {
 		t.Fatalf("%d morceaux sans socle, attendu 2 : la figure de départ ne vaut rien", n)
 	}
-	soup := append(legs(), Base(legs(), 3)...)
+	soup := append(legs(), Base(legs(), 3, Smooth)...)
 	joined, err := Solidify(soup, baseParams())
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +49,7 @@ func TestBaseJoinsWhatOnlyTheFloorShared(t *testing.T) {
 // le disque qui les entourerait serait large de vingt dans les deux sens, là
 // où le socle ne déborde que de sa marge.
 func TestBaseHugsTheFootprint(t *testing.T) {
-	base := Base(legs(), 3)
+	base := Base(legs(), 3, Smooth)
 	if base == nil {
 		t.Fatal("aucun socle")
 	}
@@ -67,7 +67,7 @@ func TestBaseStaysUnderTheFigure(t *testing.T) {
 	const height = 3.0
 	figure := legs()
 	floor, _ := Bounds(figure)
-	lo, hi := Bounds(Base(figure, height))
+	lo, hi := Bounds(Base(figure, height, Smooth))
 	if math.Abs(hi[2]-floor[2]) > 1e-9 {
 		t.Errorf("dessus du socle à %.3f, sol de la figure à %.3f", hi[2], floor[2])
 	}
@@ -82,7 +82,7 @@ func TestBaseStaysUnderTheFigure(t *testing.T) {
 func TestBaseIgnoresWhatHangsInTheAir(t *testing.T) {
 	// Une barre horizontale à vingt millimètres du sol, large de cent.
 	figure := append(legs(), brick(Point{-40, 1, 20}, Point{60, 3, 22})...)
-	lo, hi := Bounds(Base(figure, 3))
+	lo, hi := Bounds(Base(figure, 3, Smooth))
 	if wide := hi[0] - lo[0]; wide > 40 {
 		t.Errorf("socle large de %.1f mm : la barre suspendue l'a étalé", wide)
 	}
@@ -90,7 +90,7 @@ func TestBaseIgnoresWhatHangsInTheAir(t *testing.T) {
 
 // TestBaseOffGivesNothing garde qu'une épaisseur nulle ne pose rien du tout.
 func TestBaseOffGivesNothing(t *testing.T) {
-	if got := Base(legs(), 0); got != nil {
+	if got := Base(legs(), 0, Smooth); got != nil {
 		t.Errorf("%d facettes posées pour un socle nul", len(got))
 	}
 }

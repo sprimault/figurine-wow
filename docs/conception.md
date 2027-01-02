@@ -343,6 +343,19 @@ Le signalement des morceaux disjoints survit au socle, et c'est voulu : le socle
 ne réunit que ce qui pose au sol, de sorte qu'une pièce réellement suspendue
 continue de se compter à part.
 
+**Son habillage travaille la surface, jamais le contour.** Quatre sont
+proposés : le dessus plan, un quadrillage de joints, un bruit doux, et un flanc
+en deux paliers. Une forme imposée — disque, hexagone — aurait été le choix
+naturel et se paie en largeur : le contour suit l'emprise, et l'étendre à un
+polygone régulier ajouterait des centimètres à une assise qui en occupe déjà
+trente.
+
+Un dessin se creuse et ne monte jamais. Le dessus du socle est le plan sur
+lequel les semelles reposent ; une bosse y noierait une cheville et déplacerait
+le contact, là où un creux ne touche à rien. Près du bord, le creux s'éteint sur
+deux millimètres et demi, faute de quoi le dessus ne rejoindrait plus le haut du
+flanc.
+
 La surface est extraite par *surface nets*. La méthode produit une arête partagée
 par quatre faces quand deux parties se touchent par un coin : ces cellules sont
 comblées avant l'extraction, ce qui garantit un maillage que tout trancheur

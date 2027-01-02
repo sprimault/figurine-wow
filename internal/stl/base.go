@@ -42,7 +42,8 @@ const (
 // Ses facettes rejoignent la soupe avant la grille, comme un volume ordinaire :
 // la solidification le fusionne avec les pieds par le même chemin que tout le
 // reste, sans cas particulier, et la fermeture reste acquise.
-func Base(facets []Facet, height float64) []Facet {
+// L'habillage travaille la surface et jamais le contour : voir Design.
+func Base(facets []Facet, height float64, d Design) []Facet {
 	if height <= 0 {
 		return nil
 	}
@@ -64,7 +65,10 @@ func Base(facets []Facet, height float64) []Facet {
 	if len(top) < 3 {
 		return nil
 	}
-	return extrude(top, offset(top, height*baseFlare), ground, ground-height)
+	if d == Step {
+		return stepped(top, ground, height)
+	}
+	return extrude(top, offset(top, height*baseFlare), ground, ground-height, d.carve())
 }
 
 // hull rend l'enveloppe convexe d'un nuage de points, dans le sens direct.
@@ -167,18 +171,16 @@ func rightOf(a, b [2]float64) [2]float64 {
 }
 
 // extrude ferme le volume entre deux polygones convexes de mêmes sommets,
-// l'un à l'altitude high, l'autre à low.
-func extrude(top, bottom [][2]float64, high, low float64) []Facet {
+// l'un à l'altitude high, l'autre à low. Un deep non nul creuse le dessus.
+func extrude(top, bottom [][2]float64, high, low float64, deep func(x, y float64) float64) []Facet {
 	out := make([]Facet, 0, 4*len(top))
-	out = append(out, lid(top, high, true)...)
-	out = append(out, lid(bottom, low, false)...)
-	for i := range top {
-		j := (i + 1) % len(top)
-		a, b := at3(top[i], high), at3(top[j], high)
-		c, d := at3(bottom[j], low), at3(bottom[i], low)
-		out = append(out, facet(a, b, c), facet(a, c, d))
+	if deep == nil {
+		out = append(out, lid(top, high, true)...)
+	} else {
+		out = append(out, carvedLid(top, high, deep)...)
 	}
-	return out
+	out = append(out, lid(bottom, low, false)...)
+	return append(out, band(top, bottom, high, low)...)
 }
 
 // lid triangule un polygone convexe en éventail depuis son centre, à plat.

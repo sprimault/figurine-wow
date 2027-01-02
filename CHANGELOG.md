@@ -36,6 +36,9 @@ reste en français : il n'est jamais publié.
   forme suit l'emprise au sol plutôt qu'un disque qui la circonscrirait, et il
   entre dans le maillage avant la solidification, si bien que le personnage et
   son familier sortent d'une seule pièce.
+- Quatre habillages de socle, par `-socle-dessin` : `lisse`, `dalles`, `rocher`
+  et `gradin`. Ils travaillent la surface et laissent le contour suivre
+  l'emprise, un dessin ne coûtant ainsi aucune largeur.
 - Maillage STL fermé, avec une épaisseur minimale.
 - Les pièces dont le relief n'est qu'une texture sont nommées, au lieu d'être
   passées sous silence.
@@ -161,6 +164,9 @@ reste en français : il n'est jamais publié.
   Its shape follows the footprint rather than a disc circumscribing it, and it
   joins the mesh before solidification, so the character and its pet come out
   as a single piece.
+- Four base designs, through `-socle-dessin`: `lisse`, `dalles`, `rocher` and
+  `gradin`. They work the surface and let the outline follow the footprint, so
+  a design costs no width.
 - Closed STL mesh, with a minimum thickness.
 - Pieces whose relief is only a texture are named instead of silently skipped.
 - Specks thinner than the minimum thickness are dropped from the mesh and
